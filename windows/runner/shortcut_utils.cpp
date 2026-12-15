@@ -29,7 +29,7 @@ bool ShortcutUtils::CreateDesktopShortcut(const std::wstring& shortcutName, cons
     aumid.resize(length);
     if (GetCurrentPackageFamilyName(&length, &aumid[0]) == ERROR_SUCCESS) {
       if (!aumid.empty() && aumid.back() == L'\0') aumid.pop_back();
-      aumid += L"!kazumi";
+      aumid += L"!kazumi_studio";
     }
   }
 
@@ -51,10 +51,28 @@ bool ShortcutUtils::CreateDesktopShortcut(const std::wstring& shortcutName, cons
       pPropertyStore->Release();
     }
   } else {
-    // Portable: use executable path
+    // Portable: use executable path, icon, working directory, and explicit AUMID
     wchar_t exePath[MAX_PATH];
     GetModuleFileNameW(nullptr, exePath, MAX_PATH);
     pShellLink->SetPath(exePath);
+    pShellLink->SetIconLocation(exePath, 0);
+
+    std::wstring exeDir(exePath);
+    const size_t lastSlash = exeDir.find_last_of(L"\\/");
+    if (lastSlash != std::wstring::npos) {
+      pShellLink->SetWorkingDirectory(exeDir.substr(0, lastSlash).c_str());
+    }
+
+    IPropertyStore* pPropertyStore = nullptr;
+    if (SUCCEEDED(pShellLink->QueryInterface(IID_IPropertyStore, (void**)&pPropertyStore))) {
+      PROPVARIANT propVar;
+      if (SUCCEEDED(InitPropVariantFromString(L"ztmylv.KazumiStudio.Desktop", &propVar))) {
+        pPropertyStore->SetValue(PKEY_AppUserModel_ID, propVar);
+        PropVariantClear(&propVar);
+      }
+      pPropertyStore->Commit();
+      pPropertyStore->Release();
+    }
   }
 
   if (SUCCEEDED(pShellLink->QueryInterface(IID_IPersistFile, (void**)&pPersistFile))) {

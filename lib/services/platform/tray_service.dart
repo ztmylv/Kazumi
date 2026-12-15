@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:kazumi/custom/custom_app_identity.dart'; // [CUSTOM-UI]
 import 'package:tray_manager/tray_manager.dart';
 
 class TrayService {
@@ -9,23 +10,24 @@ class TrayService {
 
   static Future<void> initialize() async {
     if (Platform.isWindows) {
-      await trayManager.setIcon('assets/images/logo/logo_lanczos.ico');
+      // [CUSTOM-UI] Dedicated Kazumi Studio tray icon
+      await trayManager.setIcon(CustomAppIdentity.windowsTrayIconAsset);
     } else if (Platform.environment.containsKey('FLATPAK_ID') ||
         Platform.environment.containsKey('SNAP')) {
       await trayManager.setIcon('io.github.Predidit.Kazumi');
     } else {
-      await trayManager.setIcon('assets/images/logo/logo_rounded.png');
+      await trayManager.setIcon(CustomAppIdentity.roundedLogoAsset);
     }
     _iconSet = true;
 
     if (!Platform.isLinux) {
-      await trayManager.setToolTip('Kazumi');
+      await trayManager.setToolTip(CustomAppIdentity.appName);
     }
 
     Menu trayMenu = Menu(items: [
       MenuItem(key: 'show_window', label: '显示窗口'),
       MenuItem.separator(),
-      MenuItem(key: 'exit', label: '退出 Kazumi')
+      MenuItem(key: 'exit', label: '退出 ${CustomAppIdentity.appName}')
     ]);
     await trayManager.setContextMenu(trayMenu);
   }

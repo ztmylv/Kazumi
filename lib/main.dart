@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:kazumi/app_module.dart';
 import 'package:kazumi/app_widget.dart';
+import 'package:kazumi/custom/custom_app_identity.dart'; // [CUSTOM-UI]
 import 'package:kazumi/custom/features/local_sync/standalone_path_provider.dart'; // [CUSTOM-UI]
 import 'package:kazumi/custom/storage/custom_storage.dart'; // [CUSTOM-UI]
 import 'package:flutter_modular/flutter_modular.dart';
@@ -91,7 +92,7 @@ void main() async {
           ? TitleBarStyle.hidden
           : TitleBarStyle.normal,
       windowButtonVisibility: showWindowButton,
-      title: 'Kazumi',
+      title: CustomAppIdentity.appName, // [CUSTOM-UI]
     );
     // Hidden title bar resizes twice here; a frame rasterized in between can
     // pin the Windows swap chain to a stale size, stretching every later frame.

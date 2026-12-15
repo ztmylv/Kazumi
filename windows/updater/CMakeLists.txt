@@ -6,7 +6,7 @@ foreach(config DEBUG PROFILE RELEASE)
   string(REPLACE "/MD" "/MT" CMAKE_CXX_FLAGS_${config} "${CMAKE_CXX_FLAGS_${config}}")
 endforeach()
 
-set(UPDATER_NAME "kazumi_update")
+set(UPDATER_NAME "kazumi_studio_update")
 add_executable(${UPDATER_NAME} WIN32
   "main.cpp"
   "updater.rc"

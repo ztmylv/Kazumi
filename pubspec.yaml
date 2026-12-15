@@ -145,13 +145,13 @@ flutter_native_splash:
   image_dark_ios: assets/images/logo/logo_ios.png
 
 msix_config:
-  display_name: Kazumi
+  display_name: Kazumi Studio
   publisher: CN=SignPath Foundation, O=SignPath Foundation, L=Lewes, S=Delaware, C=US
-  logo_path: assets/images/logo/logo_rounded.png
+  logo_path: assets/custom/logo/logo_rounded.png
   sign_msix: false
   install_certificate: false
   build_windows: false
-  protocol_activation: kazumi
+  protocol_activation: kazumi-studio
 
 flutter:
   uses-material-design: true
@@ -162,6 +162,7 @@ flutter:
     - assets/images/
     - assets/shaders/
     - assets/images/logo/
+    - assets/custom/logo/ # [CUSTOM-UI]
     - assets/statements/
     - licenses/ech_http/
     - licenses/liquid_glass/

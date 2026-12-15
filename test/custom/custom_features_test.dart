@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kazumi/custom/custom_app_identity.dart';
 import 'package:kazumi/custom/custom_update_config.dart';
 import 'package:kazumi/custom/features/update_notifier/anime_update_service.dart';
 import 'package:kazumi/custom/features/update_notifier/windows_toast_service.dart';
@@ -13,6 +14,7 @@ import 'package:kazumi/modules/history/history_module.dart';
 import 'package:kazumi/modules/roads/road_module.dart';
 import 'package:kazumi/plugins/anti_crawler_config.dart';
 import 'package:kazumi/plugins/plugins.dart';
+import 'package:kazumi/services/update/auto_updater.dart';
 import 'package:kazumi/services/update/update_download_source.dart';
 
 BangumiItem _makeBangumi(int id, {String name = 'Anime', String nameCn = ''}) {
@@ -440,6 +442,45 @@ void main() {
         AnimeUpdateSourceKind.bangumiFallback,
       );
       expect(service.getUpdateForBangumi(303)?.latestEpisode, 4);
+    });
+  });
+
+  group('CustomAppIdentity standalone branding', () {
+    test('defines distinct app name, executables, icon assets, and AUMID', () {
+      expect(CustomAppIdentity.appName, 'Kazumi Studio');
+      expect(CustomAppIdentity.appName, isNot('Kazumi'));
+      expect(CustomAppIdentity.windowsExeName, 'kazumi_studio.exe');
+      expect(CustomAppIdentity.windowsUpdaterName, 'kazumi_studio_update.exe');
+      expect(
+        CustomAppIdentity.windowsAppUserModelId,
+        'ztmylv.KazumiStudio.Desktop',
+      );
+      expect(
+        CustomAppIdentity.windowsTrayIconAsset,
+        'assets/custom/logo/logo_tray.ico',
+      );
+      expect(
+        CustomAppIdentity.roundedLogoAsset,
+        'assets/custom/logo/logo_rounded.png',
+      );
+    });
+
+    test('portable release ZIP matches AutoUpdater windowsPortable asset rule', () {
+      const assets = [
+        {
+          'name': 'KazumiStudio_windows_2.5.0.5.zip',
+          'browser_download_url':
+              'https://github.com/ztmylv/Kazumi/releases/download/2.5.0.5/KazumiStudio_windows_2.5.0.5.zip',
+        },
+      ];
+      final matched =
+          getUpdateAssetForType(assets, InstallationType.windowsPortable);
+      expect(matched, isNotNull);
+      expect(matched!['name'], 'KazumiStudio_windows_2.5.0.5.zip');
+      expect(
+        resolveCustomDownloadUrl(matched, UpdateDownloadSource.mirror),
+        'https://cdn.gh-proxy.org/https://github.com/ztmylv/Kazumi/releases/download/2.5.0.5/KazumiStudio_windows_2.5.0.5.zip',
+      );
     });
   });
 }

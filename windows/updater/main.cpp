@@ -1,4 +1,4 @@
-// kazumi_update.exe --pid <pid> --app-dir <dir> --staging <dir>
+// kazumi_studio_update.exe --pid <pid> --app-dir <dir> --staging <dir>
 // Replies READY or ERROR <message>, then swaps the directories after exit.
 
 #include <windows.h>
@@ -16,9 +16,9 @@ namespace {
 constexpr DWORD kExitTimeoutMs = 60 * 1000;
 constexpr ULONGLONG kRetryTimeoutMs = 30 * 1000;
 constexpr DWORD kRetryIntervalMs = 250;
-constexpr wchar_t kAppExe[] = L"kazumi.exe";
+constexpr wchar_t kAppExe[] = L"kazumi_studio.exe";
 constexpr const wchar_t* kRequiredFiles[] = {
-    L"kazumi.exe",
+    L"kazumi_studio.exe",
     L"flutter_windows.dll",
     L"data\\app.so",
 };
@@ -114,7 +114,7 @@ std::wstring Validate(const Args& args) {
     return L"更新目录无效。";
   }
   if (!IsFile(args.app_dir / kAppExe)) {
-    return L"安装目录中没有 kazumi.exe。";
+    return L"安装目录中没有 kazumi_studio.exe。";
   }
   for (const wchar_t* file : kRequiredFiles) {
     if (!IsFile(args.staging / file)) {
@@ -155,7 +155,7 @@ void RemoveTree(const fs::path& path, ULONGLONG timeout_ms) {
 
 fs::path OldSibling(const fs::path& app_dir) {
   const std::wstring prefix =
-      L"." + app_dir.filename().native() + L".kazumi-old-";
+      L"." + app_dir.filename().native() + L".kazumi-studio-old-";
   for (ULONGLONG id = ::GetTickCount64();; ++id) {
     fs::path candidate = app_dir.parent_path() / (prefix + std::to_wstring(id));
     if (!Exists(candidate)) {
@@ -223,7 +223,7 @@ std::wstring SystemMessage(DWORD error) {
 }
 
 void ShowFailure(const std::wstring& message) {
-  ::MessageBoxW(nullptr, message.c_str(), L"Kazumi 更新失败",
+  ::MessageBoxW(nullptr, message.c_str(), L"Kazumi Studio 更新失败",
                 MB_OK | MB_ICONWARNING | MB_TOPMOST | MB_SETFOREGROUND);
 }
 
@@ -266,7 +266,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ wchar_t*,
   }
   const HANDLE app = ::OpenProcess(SYNCHRONIZE, FALSE, args.pid);
   if (app == nullptr) {
-    Reply(L"ERROR 无法等待 Kazumi 退出。");
+    Reply(L"ERROR 无法等待 Kazumi Studio 退出。");
     return 1;
   }
   const std::wstring error = Validate(args);
@@ -281,7 +281,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ wchar_t*,
   ::CloseHandle(app);
   if (wait != WAIT_OBJECT_0) {
     RemoveTree(args.staging, 0);
-    ShowFailure(L"等待 Kazumi 退出超时，更新已取消。");
+    ShowFailure(L"等待 Kazumi Studio 退出超时，更新已取消。");
     return 1;
   }
   return Swap(args);

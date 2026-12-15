@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/bean/dialog/update_available_dialog.dart';
+import 'package:kazumi/custom/custom_app_identity.dart'; // [CUSTOM-UI]
 import 'package:kazumi/custom/custom_update_config.dart'; // [CUSTOM-UI]
 import 'package:kazumi/request/clients/download_http_client.dart';
 import 'package:kazumi/request/config/api_endpoints.dart';
@@ -321,7 +322,7 @@ class AutoUpdater {
                 children: [
                   LinearProgressIndicator(),
                   SizedBox(height: 12),
-                  Text('正在解压更新包，完成后 Kazumi 将重新启动。'),
+                  Text('正在解压更新包，完成后 ${CustomAppIdentity.appName} 将重新启动。'), // [CUSTOM-UI]
                 ],
               ),
             ),
@@ -372,7 +373,8 @@ class AutoUpdater {
         : null;
     final hint = switch ((isZip, portableDir)) {
       (false, _) => '安装过程中应用将会退出',
-      (true, null) => '请将压缩包解压到便携版目录，然后运行其中的 kazumi.exe。',
+      (true, null) =>
+        '请将压缩包解压到便携版目录，然后运行其中的 ${CustomAppIdentity.windowsExeName}。', // [CUSTOM-UI]
       _ => '打开压缩包后，应用将退出。请将压缩包内的全部文件解压并覆盖到下方目录，再用原快捷方式启动。',
     };
     KazumiDialog.show(

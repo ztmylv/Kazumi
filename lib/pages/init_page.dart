@@ -15,6 +15,8 @@ import 'package:kazumi/services/shaders/shader_asset_service.dart';
 import 'package:kazumi/pages/download/download_controller.dart';
 import 'package:kazumi/pages/plugin_editor/plugin_update_actions.dart';
 import 'package:kazumi/services/download/background_download_service.dart';
+import 'package:kazumi/custom/custom_app_identity.dart'; // [CUSTOM-UI]
+import 'package:kazumi/custom/storage/custom_storage.dart'; // [CUSTOM-UI]
 import 'package:kazumi/services/platform/windows_shortcut.dart';
 import 'package:kazumi/services/platform/platform_environment_service.dart';
 import 'package:kazumi/services/platform/app_exit.dart';
@@ -242,7 +244,12 @@ class _InitPageState extends State<InitPage> {
 
   Future<void> _showShortcutDialog() async {
     if (!Platform.isWindows) return;
-    if (GStorage.getSetting(SettingsKeys.shortcutDialogShown)) {
+    // [CUSTOM-UI] Track Kazumi Studio's independent desktop shortcut prompt separately
+    // so users get a dedicated `Kazumi Studio.lnk` shortcut without colliding with Kazumi.
+    final alreadyShown = CustomStorage.instance
+            .getRaw<bool>(CustomAppIdentity.shortcutDialogShownKey) ??
+        false;
+    if (alreadyShown) {
       return;
     }
 
@@ -250,7 +257,9 @@ class _InitPageState extends State<InitPage> {
       clickMaskDismiss: false,
       builder: (context) => AlertDialog(
         title: const Text('创建桌面快捷方式'),
-        content: const Text('是否在桌面创建 Kazumi 的快捷方式？'),
+        content: const Text(
+          '是否在桌面创建 ${CustomAppIdentity.appName} 的快捷方式？',
+        ),
         actions: [
           TextButton(
             onPressed: () => KazumiDialog.dismiss(popWith: false),
@@ -266,9 +275,15 @@ class _InitPageState extends State<InitPage> {
     );
 
     await GStorage.putSetting(SettingsKeys.shortcutDialogShown, true);
+    await CustomStorage.instance
+        .putRaw(CustomAppIdentity.shortcutDialogShownKey, true);
     if (create ?? false) {
       final success = await WindowsShortcut.createDesktopShortcut();
-      KazumiDialog.showToast(message: success ? '桌面快捷方式已创建' : '桌面快捷方式创建失败');
+      KazumiDialog.showToast(
+        message: success
+            ? '${CustomAppIdentity.appName} 桌面快捷方式已创建'
+            : '桌面快捷方式创建失败',
+      );
     }
   }
 

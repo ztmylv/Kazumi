@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:kazumi/custom/custom_app_identity.dart';
 import 'package:kazumi/custom/theme/liquid_glass_theme.dart';
 import 'package:kazumi/services/platform/desktop_window_config.dart';
 import 'package:window_manager/window_manager.dart';
@@ -79,16 +80,28 @@ class CustomWindowCaption extends StatelessWidget {
           Expanded(
             child: WindowDragArea(
               child: Padding(
-                padding: const EdgeInsets.only(left: 16),
+                padding: const EdgeInsets.only(left: 14),
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Kazumi',
-                    style: TextStyle(
-                      color: tokens.textSecondary,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                    ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Image.asset(
+                        CustomAppIdentity.roundedLogoAsset,
+                        width: 16,
+                        height: 16,
+                        filterQuality: FilterQuality.medium,
+                      ),
+                      const SizedBox(width: 7),
+                      Text(
+                        CustomAppIdentity.appName,
+                        style: TextStyle(
+                          color: tokens.textSecondary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),

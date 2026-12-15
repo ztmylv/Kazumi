@@ -1,6 +1,7 @@
 #include <flutter/dart_project.h>
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
+#include <shobjidl.h>
 #include <app_links/app_links_plugin_c_api.h>
 
 #include "flutter_window.h"
@@ -21,12 +22,14 @@ extern "C"
 HANDLE mutex = NULL;
 
 // Window class name must match the one in win32_window.cpp
-constexpr const wchar_t kWindowClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
+constexpr const wchar_t kWindowClassName[] = L"KAZUMI_STUDIO_WIN32_WINDOW";
+constexpr const wchar_t kWindowTitle[] = L"Kazumi Studio";
+constexpr const wchar_t kAppUserModelId[] = L"ztmylv.KazumiStudio.Desktop";
 
 bool ActivateExistingWindow()
 {
-  // Find the existing window by class name
-  HWND hwnd = ::FindWindow(kWindowClassName, L"kazumi");
+  // Find the existing window by unique Kazumi Studio class name
+  HWND hwnd = ::FindWindow(kWindowClassName, nullptr);
   if (hwnd != NULL)
   {
     // Forward the kazumi:// link this instance was launched with, if any.
@@ -67,7 +70,7 @@ bool isSingleInstance()
   {
     return true;
   }
-  std::wstring mutex_str = L"kazumi.win.mutex";
+  std::wstring mutex_str = L"kazumi_studio.win.mutex";
   mutex = ::CreateMutex(NULL, TRUE, mutex_str.c_str());
   if (mutex == NULL || GetLastError() == ERROR_ALREADY_EXISTS)
   {
@@ -96,6 +99,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     CreateAndAttachConsole();
   }
 
+  // Bind an explicit AppUserModelID so Windows Taskbar and shortcuts isolate
+  // Kazumi Studio from vanilla Kazumi.
+  ::SetCurrentProcessExplicitAppUserModelID(kAppUserModelId);
+
   // Initialize COM, so that it is available for use in the library and/or
   // plugins.
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
@@ -114,7 +121,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
-  if (!window.Create(L"kazumi", origin, size))
+  if (!window.Create(kWindowTitle, origin, size))
   {
     if (mutex) {
       CloseHandle(mutex);

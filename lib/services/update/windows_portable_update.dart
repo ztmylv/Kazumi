@@ -4,10 +4,11 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:archive/archive_io.dart';
+import 'package:kazumi/custom/custom_app_identity.dart'; // [CUSTOM-UI]
 import 'package:kazumi/services/logging/logger.dart';
 import 'package:path/path.dart' as p;
 
-const _updaterName = 'kazumi_update.exe';
+const _updaterName = CustomAppIdentity.windowsUpdaterName; // [CUSTOM-UI]
 
 /// Extracts the update next to the installation directory and starts the
 /// updater, which swaps the two directories after the app exits.
@@ -16,7 +17,7 @@ const _updaterName = 'kazumi_update.exe';
 Future<String?> prepareWindowsPortableUpdate(String zip) async {
   final appDir = p.dirname(Platform.resolvedExecutable);
   final parent = p.dirname(appDir);
-  final prefix = '.${p.basename(appDir)}.kazumi-';
+  final prefix = '.${p.basename(appDir)}.kazumi-studio-'; // [CUSTOM-UI]
   Directory? staging;
   Process? updater;
   try {
@@ -24,13 +25,14 @@ Future<String?> prepareWindowsPortableUpdate(String zip) async {
       throw FileSystemException('Cannot update a volume root', appDir);
     }
     await _deleteEntries(parent, prefix);
-    await _deleteEntries(Directory.systemTemp.path, 'kazumi-update-');
+    await _deleteEntries(Directory.systemTemp.path, 'kazumi-studio-update-');
     staging = await Directory(parent).createTemp('${prefix}staging-');
     final target = staging.path;
     await Isolate.run(() => _extract(zip, target));
 
     // The updater cannot run from the directory it renames.
-    final session = await Directory.systemTemp.createTemp('kazumi-update-');
+    final session =
+        await Directory.systemTemp.createTemp('kazumi-studio-update-');
     final exe = await File(p.join(appDir, _updaterName))
         .copy(p.join(session.path, _updaterName));
     updater = await Process.start(

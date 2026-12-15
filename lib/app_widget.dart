@@ -14,6 +14,7 @@ import 'package:window_manager/window_manager.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/bean/dialog/exit_confirmation_dialog.dart';
 import 'package:kazumi/bean/settings/theme_provider.dart';
+import 'package:kazumi/custom/custom_app_identity.dart'; // [CUSTOM-UI]
 import 'package:kazumi/custom/features/local_sync/local_kazumi_sync_service.dart'; // [CUSTOM-UI]
 import 'package:kazumi/custom/storage/custom_storage.dart'; // [CUSTOM-UI]
 import 'package:kazumi/custom/theme/liquid_glass_theme.dart'; // [CUSTOM-UI]
@@ -308,7 +309,7 @@ class _AppWidgetState extends State<AppWidget>
                 : dynamicDarkTheme;
 
             return MaterialApp.router(
-              title: "Kazumi",
+              title: CustomAppIdentity.appName, // [CUSTOM-UI]
               localizationsDelegates: GlobalMaterialLocalizations.delegates,
               supportedLocales: const [
                 Locale.fromSubtags(

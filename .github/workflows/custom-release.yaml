@@ -98,8 +98,8 @@ jobs:
         run: |
           $releaseDir = "build/windows/x64/runner/Release"
           $requiredFiles = @(
-            'kazumi.exe',
-            'kazumi_update.exe',
+            'kazumi_studio.exe',
+            'kazumi_studio_update.exe',
             'flutter_windows.dll',
             'data/app.so'
           )
@@ -109,7 +109,7 @@ jobs:
               throw "Missing required portable release file: $fullPath"
             }
           }
-          $zipName = "Kazumi_windows_$($env:tag).zip"
+          $zipName = "KazumiStudio_windows_$($env:tag).zip"
           Compress-Archive -Path "$releaseDir/*" -DestinationPath $zipName -Force
           $sha256 = (Get-FileHash -Path $zipName -Algorithm SHA256).Hash.ToLower()
           Write-Host "Packaged $zipName (sha256:$sha256)"
@@ -119,7 +119,7 @@ jobs:
       - name: Upload Windows portable ZIP artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Kazumi_windows_${{ env.tag }}
+          name: KazumiStudio_windows_${{ env.tag }}
           path: ${{ env.zip_name }}
           retention-days: 7
 
@@ -129,12 +129,13 @@ jobs:
         with:
           tag_name: ${{ env.tag }}
           target_commitish: ${{ github.sha }}
-          name: Kazumi Custom ${{ env.tag }}
+          name: Kazumi Studio ${{ env.tag }}
           generate_release_notes: true
           body: |
-            Custom UI build based on upstream Kazumi **${{ env.base_version }}** (`custom` branch, commit `${{ github.sha }}`).
+            Standalone **Kazumi Studio** build based on upstream Kazumi **${{ env.base_version }}** (`custom` branch, commit `${{ github.sha }}`).
 
             - **Windows Portable ZIP**: `${{ env.zip_name }}`
             - **SHA-256**: `${{ env.zip_sha256 }}`
-            - Supports in-app one-click portable self-update via `kazumi_update.exe`.
+            - Runs completely independently alongside vanilla Kazumi: dedicated `kazumi_studio.exe`, `Kazumi Studio.lnk` desktop shortcut, custom Porcelain & Ink liquid-glass icon, isolated single-instance mutex/AUMID/window class, and isolated `%APPDATA%\com.example\kazumi_custom` storage.
+            - Supports in-app one-click portable self-update via `kazumi_studio_update.exe` (note: upgrading from `2.5.0.4` or earlier requires a one-time manual unzip due to the rename from `kazumi.exe` to `kazumi_studio.exe`).
           files: ${{ env.zip_name }}

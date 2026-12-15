@@ -193,7 +193,7 @@ void FlutterWindow::RegisterShortcutChannel() {
       return;
     }
 
-    bool success = ShortcutUtils::CreateDesktopShortcut(L"Kazumi", L"Kazumi - Anime Player");
+    bool success = ShortcutUtils::CreateDesktopShortcut(L"Kazumi Studio", L"Kazumi Studio - Anime Player");
     if (success) {
       result->Success(flutter::EncodableValue(true));
     } else {

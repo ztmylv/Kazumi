@@ -7,6 +7,7 @@ import 'package:flutter_modular/flutter_modular.dart';
 // Modular 7 exposes reportNestedLocation only on its delegate.
 // ignore: implementation_imports
 import 'package:flutter_modular/src/navigation/modular_router_delegate.dart';
+import 'package:kazumi/custom/custom_app_identity.dart';
 import 'package:kazumi/custom/features/update_notifier/anime_update_service.dart';
 import 'package:kazumi/custom/motion/liquid_motion.dart';
 import 'package:kazumi/custom/pages/custom_collect_page.dart';
@@ -453,17 +454,13 @@ class _CustomMyHubView extends StatelessWidget {
                       builder: (_) {
                         return Row(
                           children: <Widget>[
-                            Container(
-                              width: 52,
-                              height: 52,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(15),
-                                color: tokens.accentPrimary,
-                              ),
-                              child: Icon(
-                                Icons.play_arrow_rounded,
-                                size: 28,
-                                color: onPrimary,
+                            SizedBox(
+                              width: 54,
+                              height: 54,
+                              child: Image.asset(
+                                CustomAppIdentity.roundedLogoAsset,
+                                fit: BoxFit.contain,
+                                filterQuality: FilterQuality.medium,
                               ),
                             ),
                             const SizedBox(width: 18),
@@ -472,7 +469,7 @@ class _CustomMyHubView extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: <Widget>[
                                   Text(
-                                    'Kazumi Studio',
+                                    CustomAppIdentity.appName,
                                     style: TextStyle(
                                       color: tokens.textPrimary,
                                       fontSize: 20,
@@ -580,7 +577,7 @@ class _CustomMyHubView extends StatelessWidget {
                         onTap: () => context.pushNamed('/settings/'),
                       ),
                       _HubActionTile(
-                        title: '关于 Kazumi',
+                        title: '关于 ${CustomAppIdentity.appName}',
                         subtitle: '版本信息、开源致谢与检查更新',
                         icon: Icons.info_outline_rounded,
                         onTap: () => context.pushNamed('/settings/about/'),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/widget/split_list_row.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
+import 'package:kazumi/custom/custom_app_identity.dart'; // [CUSTOM-UI]
 
 enum ExitDialogAction { exit, minimizeToTray }
 
@@ -56,7 +57,8 @@ class _ExitConfirmationDialogState extends State<ExitConfirmationDialog> {
         ),
       ),
       titlePadding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-      title: const Text('关闭 Kazumi？', textAlign: TextAlign.center),
+      title: const Text('关闭 ${CustomAppIdentity.appName}？',
+          textAlign: TextAlign.center), // [CUSTOM-UI]
       titleTextStyle: theme.textTheme.headlineSmall?.copyWith(
         color: colors.onSurface,
         fontWeight: FontWeight.w600,
@@ -132,7 +134,7 @@ class _ExitConfirmationDialogState extends State<ExitConfirmationDialog> {
         ),
       ExitDialogAction.exit => (
           Icons.power_settings_new_rounded,
-          '退出 Kazumi',
+          '退出 ${CustomAppIdentity.appName}', // [CUSTOM-UI]
         ),
     };
     final selected = _action == action;

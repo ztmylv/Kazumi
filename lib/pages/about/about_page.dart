@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'package:kazumi/bean/settings/settings_detail_scaffold.dart';
 import 'package:kazumi/bean/widget/content_section.dart';
+import 'package:kazumi/custom/custom_app_identity.dart'; // [CUSTOM-UI]
+import 'package:kazumi/custom/custom_update_config.dart'; // [CUSTOM-UI]
 import 'package:kazumi/pages/about/about_widgets.dart';
 import 'package:kazumi/request/config/api_endpoints.dart';
 
@@ -112,7 +114,7 @@ class _ProjectHeader extends StatelessWidget {
           Semantics(
             header: true,
             child: Text(
-              'Kazumi',
+              CustomAppIdentity.appName, // [CUSTOM-UI]
               style: theme.textTheme.displayMedium?.copyWith(
                 color: colors.primary,
                 fontWeight: FontWeight.w600,
@@ -128,7 +130,7 @@ class _ProjectHeader extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            '基于自定义规则的开源番剧应用',
+            '基于 Kazumi 内核的独立开源番剧应用', // [CUSTOM-UI]
             style: theme.textTheme.bodyLarge,
           ),
           const SizedBox(height: 20),
@@ -142,7 +144,7 @@ class _ProjectHeader extends StatelessWidget {
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: () => openAboutLink(
                   context,
-                  '${ApiEndpoints.sourceUrl}/releases',
+                  customReleasesPageUrl, // [CUSTOM-UI]
                 ),
                 child: const Text('更新日志'),
               ),
