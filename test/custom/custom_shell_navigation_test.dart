@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -83,6 +84,7 @@ void main() {
       '/tab/collect/',
     );
     expect(find.text('我的追番库'), findsOneWidget);
+    await tester.pumpAndSettle();
 
     final from = tester.getCenter(
       find.descendant(of: nav, matching: find.text('追番')),
@@ -90,9 +92,14 @@ void main() {
     final to = tester.getCenter(
       find.descendant(of: nav, matching: find.text('我的')),
     );
-    final drag = await tester.startGesture(from);
-    await drag.moveTo(Offset.lerp(from, to, 0.78)!);
-    await tester.pump();
+    final drag = await tester.startGesture(from, kind: PointerDeviceKind.mouse);
+    // Continuous input must move the lens before the first pause or mouse-up.
+    final Animation<double> position = (snapshot.painter as dynamic).position;
+    for (var step = 1; step <= 16; step++) {
+      await drag.moveTo(Offset.lerp(from, to, step / 20)!);
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(position.value, inExclusiveRange(2.3, 2.9));
     await tester.pump(const Duration(milliseconds: 160));
     final whileHeld = frames;
     await tester.pump(const Duration(milliseconds: 16));

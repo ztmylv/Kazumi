@@ -45,6 +45,7 @@ class _LiquidOptionBarState extends State<LiquidOptionBar>
     duration: const Duration(milliseconds: 140),
   );
   late final _painter = _LensPainter(_row, _position, _press);
+  final _dragSpring = _DragSpring();
   int? _dragSelection;
   bool _overflow = false;
   bool _reduceMotion = false;
@@ -152,22 +153,19 @@ class _LiquidOptionBarState extends State<LiquidOptionBar>
       final t = (x - a) / (b - a);
       if (t <= 1 || i == slots.length - 1) {
         final target = i - 1 + t.clamp(0.0, 1.0);
-        _dragSelection = target.round();
         if (_reduceMotion) {
           _position.value = target;
         } else {
-          // GlassLens SPRINGS.drag keeps the lens responsive while retaining
-          // velocity for the optical stretch and the trailing droplet.
-          _position.animateWith(
-            SpringSimulation(
-              const SpringDescription(mass: 1, stiffness: 1600, damping: 80),
-              _position.value,
-              target,
-              _position.velocity,
-              snapToEnd: true,
-            ),
+          final tracking = _dragSelection != null && _position.isAnimating;
+          _dragSpring.retarget(
+            _position.value,
+            target,
+            _position.velocity,
+            tracking ? _position.lastElapsedDuration! : Duration.zero,
           );
+          if (!tracking) _position.animateWith(_dragSpring);
         }
+        _dragSelection = target.round();
         return;
       }
     }
@@ -316,6 +314,33 @@ class _LiquidOptionBarState extends State<LiquidOptionBar>
     setState(() => _hover = index);
     _snapshot.clear();
   }
+}
+
+/// Keep the ticker running across pointer events. Restarting it for every
+/// sample can leave every frame at time zero during a continuous mouse drag.
+class _DragSpring extends Simulation {
+  late SpringSimulation _spring;
+  double _start = 0;
+
+  void retarget(double from, double to, double velocity, Duration elapsed) {
+    _start = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
+    _spring = SpringSimulation(
+      const SpringDescription(mass: 1, stiffness: 1600, damping: 80),
+      from,
+      to,
+      velocity,
+      snapToEnd: true,
+    );
+  }
+
+  @override
+  double x(double time) => _spring.x(time - _start);
+
+  @override
+  double dx(double time) => _spring.dx(time - _start);
+
+  @override
+  bool isDone(double time) => _spring.isDone(time - _start);
 }
 
 /// Only the small row of labels is rasterized. Scroll and lens animation reuse
