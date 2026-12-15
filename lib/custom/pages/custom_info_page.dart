@@ -12,6 +12,7 @@ import 'package:kazumi/custom/pages/custom_shell.dart';
 import 'package:kazumi/custom/theme/custom_background_layer.dart';
 import 'package:kazumi/custom/theme/liquid_glass_theme.dart';
 import 'package:kazumi/custom/widgets/dawn_widgets.dart';
+import 'package:kazumi/custom/widgets/liquid_option_bar.dart';
 import 'package:kazumi/modules/bangumi/bangumi_item.dart';
 import 'package:kazumi/modules/collect/collect_type.dart';
 import 'package:kazumi/pages/collect/collect_controller.dart';
@@ -659,39 +660,14 @@ class _CustomInfoPageState extends State<CustomInfoPage> {
   }
 
   Widget _buildSectionTabs(LiquidGlassTokens tokens) {
-    final onPrimary = tokens.isDark ? const Color(0xFF111113) : Colors.white;
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: <Widget>[
-        for (int i = 0; i < _sectionTabs.length; i++)
-          LiquidDroplet(
-            onTap: () => _selectTab(i),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              curve: const Cubic(0.22, 1.0, 0.36, 1.0),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(999),
-                color: _activeTab == i
-                    ? tokens.accentPrimary
-                    : tokens.quietSurface,
-                border: _activeTab == i
-                    ? null
-                    : Border.all(color: tokens.hairlineBorder),
-              ),
-              child: Text(
-                _sectionTabs[i],
-                style: TextStyle(
-                  color: _activeTab == i ? onPrimary : tokens.textSecondary,
-                  fontSize: 13,
-                  fontWeight:
-                      _activeTab == i ? FontWeight.w700 : FontWeight.w500,
-                ),
-              ),
-            ),
-          ),
-      ],
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: LiquidOptionBar(
+        tokens: tokens,
+        selected: _activeTab,
+        onSelect: _selectTab,
+        labels: [for (final label in _sectionTabs) Text(label)],
+      ),
     );
   }
 

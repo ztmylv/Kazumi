@@ -155,12 +155,16 @@ msix_config:
 
 flutter:
   uses-material-design: true
+  # [CUSTOM-UI] Flutter port of bilalgursen/liquid-glass.
+  shaders:
+    - assets/custom/liquid_options.frag
   assets:
     - assets/images/
     - assets/shaders/
     - assets/images/logo/
     - assets/statements/
     - licenses/ech_http/
+    - licenses/liquid_glass/
   fonts:
     - family: MI_Sans_Regular
       fonts:

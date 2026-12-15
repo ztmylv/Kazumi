@@ -7,6 +7,7 @@ import 'package:kazumi/custom/features/watch_record/watch_record_service.dart';
 import 'package:kazumi/custom/motion/liquid_motion.dart';
 import 'package:kazumi/custom/theme/liquid_glass_theme.dart';
 import 'package:kazumi/custom/widgets/dawn_widgets.dart';
+import 'package:kazumi/custom/widgets/liquid_option_bar.dart';
 import 'package:kazumi/modules/bangumi/bangumi_item.dart';
 import 'package:kazumi/modules/history/history_module.dart';
 import 'package:kazumi/pages/history/history_controller.dart';
@@ -15,7 +16,7 @@ import 'package:kazumi/utils/constants.dart';
 
 /// Porcelain & Ink editorial gallery Discover / Popular page:
 /// - Clean Continue Watching editorial strip (sharp covers + floating glass play droplet)
-/// - Crisp Obsidian Ink / Alabaster tag filter pills
+/// - Scrollable glass tag filters
 /// - Razor-sharp poster gallery grid (ZERO glass haze on posters!) with hover zoom & Hero flight
 class CustomPopularPage extends StatefulWidget {
   const CustomPopularPage({
@@ -317,7 +318,6 @@ class _CustomPopularPageState extends State<CustomPopularPage> {
 
   Widget _buildTagBar(LiquidGlassTokens tokens) {
     final allTags = <String>['', ...defaultAnimeTags];
-    final onPrimary = tokens.isDark ? const Color(0xFF111113) : Colors.white;
 
     return Observer(
       builder: (context) {
@@ -339,51 +339,13 @@ class _CustomPopularPageState extends State<CustomPopularPage> {
               ],
             ),
             const SizedBox(height: 12),
-            SizedBox(
-              height: 36,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: allTags.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, index) {
-                  final tag = allTags[index];
-                  final selected = currentTag == tag;
-                  return LiquidDroplet(
-                    hoverScaleX: 1.03,
-                    hoverScaleY: 1.04,
-                    pressScale: 0.94,
-                    onTap: () => _selectTag(tag),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 220),
-                      curve: const Cubic(0.22, 1.0, 0.36, 1.0),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 15,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(999),
-                        color: selected
-                            ? tokens.accentPrimary
-                            : tokens.quietSurface,
-                        border: selected
-                            ? null
-                            : Border.all(color: tokens.hairlineBorder),
-                      ),
-                      child: Center(
-                        child: Text(
-                          tag.isEmpty ? '全部热门' : tag,
-                          style: TextStyle(
-                            color: selected ? onPrimary : tokens.textSecondary,
-                            fontSize: 12.5,
-                            fontWeight:
-                                selected ? FontWeight.w600 : FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
+            LiquidOptionBar(
+              tokens: tokens,
+              selected: allTags.indexOf(currentTag).clamp(0, allTags.length - 1),
+              onSelect: (index) => _selectTag(allTags[index]),
+              labels: [
+                for (final tag in allTags) Text(tag.isEmpty ? '全部热门' : tag),
+              ],
             ),
           ],
         );

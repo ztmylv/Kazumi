@@ -6,6 +6,7 @@ import 'package:kazumi/custom/features/update_notifier/anime_update_service.dart
 import 'package:kazumi/custom/features/watch_record/watch_record_service.dart';
 import 'package:kazumi/custom/motion/liquid_motion.dart';
 import 'package:kazumi/custom/theme/liquid_glass_theme.dart';
+import 'package:kazumi/custom/widgets/liquid_option_bar.dart';
 import 'package:kazumi/modules/bangumi/bangumi_item.dart';
 import 'package:kazumi/modules/collect/collect_module.dart';
 import 'package:kazumi/modules/collect/collect_type.dart';
@@ -14,7 +15,7 @@ import 'package:kazumi/pages/collect/collect_controller.dart';
 import 'package:kazumi/pages/history/history_controller.dart';
 
 /// Porcelain & Ink editorial Anime Library / Collect page displaying
-/// Obsidian Ink status tabs, razor-sharp covers, cross-rule watch progress
+/// sliding glass status tabs, razor-sharp covers, cross-rule watch progress
 /// bars, bound rule pills, and crisp Vermilion/Emerald update badges.
 class CustomCollectPage extends StatefulWidget {
   const CustomCollectPage({
@@ -210,66 +211,15 @@ class _CustomCollectPageState extends State<CustomCollectPage> {
     List<CollectedBangumi> all,
     LiquidGlassTokens tokens,
   ) {
-    final onPrimary = tokens.isDark ? const Color(0xFF111113) : Colors.white;
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: <Widget>[
+    return LiquidOptionBar(
+      tokens: tokens,
+      selected: _tabs.indexOf(_selectedType),
+      onSelect: (index) => setState(() => _selectedType = _tabs[index]),
+      labels: [
         for (final type in _tabs)
-          Builder(
-            builder: (context) {
-              final selected = _selectedType == type;
-              final count = all.where((e) => e.type == type.value).length;
-              return LiquidDroplet(
-                hoverScaleX: 1.03,
-                hoverScaleY: 1.04,
-                pressScale: 0.94,
-                onTap: () => setState(() => _selectedType = type),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
-                  curve: const Cubic(0.22, 1.0, 0.36, 1.0),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 15,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(999),
-                    color: selected ? tokens.accentPrimary : tokens.quietSurface,
-                    border: selected
-                        ? null
-                        : Border.all(color: tokens.hairlineBorder),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Text(
-                        type.label,
-                        style: TextStyle(
-                          color: selected ? onPrimary : tokens.textPrimary,
-                          fontSize: 13,
-                          fontWeight:
-                              selected ? FontWeight.w700 : FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        '$count',
-                        style: TextStyle(
-                          color: selected
-                              ? onPrimary.withValues(alpha: 0.72)
-                              : tokens.textMuted,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          fontFeatures: const <FontFeature>[
-                            FontFeature.tabularFigures(),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
+          LiquidCountLabel(
+            type.label,
+            count: all.where((e) => e.type == type.value).length,
           ),
       ],
     );

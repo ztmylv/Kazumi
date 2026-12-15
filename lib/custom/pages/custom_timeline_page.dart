@@ -7,6 +7,7 @@ import 'package:kazumi/custom/features/watch_record/watch_record_service.dart';
 import 'package:kazumi/custom/motion/liquid_motion.dart';
 import 'package:kazumi/custom/theme/liquid_glass_theme.dart';
 import 'package:kazumi/custom/widgets/dawn_widgets.dart';
+import 'package:kazumi/custom/widgets/liquid_option_bar.dart';
 import 'package:kazumi/modules/bangumi/bangumi_item.dart';
 import 'package:kazumi/modules/history/history_module.dart';
 import 'package:kazumi/pages/collect/collect_controller.dart';
@@ -194,19 +195,24 @@ class _CustomTimelinePageState extends State<CustomTimelinePage> {
                           ],
                         ),
                         const SizedBox(height: 16),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: <Widget>[
+                        LiquidOptionBar(
+                          tokens: tokens,
+                          selected: _selectedDayIndex,
+                          onSelect: (index) =>
+                              setState(() => _selectedDayIndex = index),
+                          labels: [
                             for (int i = 0; i < _weekdayLabels.length; i++)
-                              _buildWeekdayPill(
-                                index: i,
-                                todayIndex: todayIndex,
-                                count: i < calendar.length
+                              LiquidCountLabel(
+                                i == todayIndex
+                                    ? '${_weekdayLabels[i]} · 今日'
+                                    : _weekdayLabels[i],
+                                marker: i == todayIndex
+                                    ? tokens.accentEditorial
+                                    : null,
+                                count: i < calendar.length &&
+                                        calendar[i].isNotEmpty
                                     ? calendar[i].length
-                                    : 0,
-                                tokens: tokens,
-                                onPrimary: onPrimary,
+                                    : null,
                               ),
                           ],
                         ),
@@ -342,74 +348,6 @@ class _CustomTimelinePageState extends State<CustomTimelinePage> {
           },
         );
       },
-    );
-  }
-
-  Widget _buildWeekdayPill({
-    required int index,
-    required int todayIndex,
-    required int count,
-    required LiquidGlassTokens tokens,
-    required Color onPrimary,
-  }) {
-    final selected = _selectedDayIndex == index;
-    final isToday = index == todayIndex;
-
-    return LiquidDroplet(
-      hoverScaleX: 1.03,
-      hoverScaleY: 1.045,
-      pressScale: 0.94,
-      onTap: () => setState(() => _selectedDayIndex = index),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        curve: const Cubic(0.22, 1.0, 0.36, 1.0),
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(999),
-          color: selected ? tokens.accentPrimary : tokens.quietSurface,
-          border: selected ? null : Border.all(color: tokens.hairlineBorder),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            if (isToday) ...<Widget>[
-              Container(
-                width: 6,
-                height: 6,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: tokens.accentEditorial,
-                ),
-              ),
-              const SizedBox(width: 6),
-            ],
-            Text(
-              isToday ? '${_weekdayLabels[index]} · 今日' : _weekdayLabels[index],
-              style: TextStyle(
-                color: selected ? onPrimary : tokens.textPrimary,
-                fontSize: 13,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              ),
-            ),
-            if (count > 0) ...<Widget>[
-              const SizedBox(width: 6),
-              Text(
-                '$count',
-                style: TextStyle(
-                  color: selected
-                      ? onPrimary.withValues(alpha: 0.72)
-                      : tokens.textMuted,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                  fontFeatures: const <FontFeature>[
-                    FontFeature.tabularFigures(),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
     );
   }
 }
