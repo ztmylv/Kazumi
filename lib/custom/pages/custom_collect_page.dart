@@ -4,6 +4,7 @@ import 'package:flutter_modular/flutter_modular.dart';
 import 'package:kazumi/bean/card/network_img_layer.dart';
 import 'package:kazumi/custom/features/update_notifier/anime_update_service.dart';
 import 'package:kazumi/custom/features/watch_record/watch_record_service.dart';
+import 'package:kazumi/custom/motion/liquid_motion.dart';
 import 'package:kazumi/custom/theme/liquid_glass_theme.dart';
 import 'package:kazumi/modules/bangumi/bangumi_item.dart';
 import 'package:kazumi/modules/collect/collect_module.dart';
@@ -12,8 +13,9 @@ import 'package:kazumi/modules/history/history_module.dart';
 import 'package:kazumi/pages/collect/collect_controller.dart';
 import 'package:kazumi/pages/history/history_controller.dart';
 
-/// Liquid Glass Anime Library / Collect page displaying status tabs,
-/// cross-rule watch progress bars, bound rule pills, and live update badges.
+/// Porcelain & Ink editorial Anime Library / Collect page displaying
+/// Obsidian Ink status tabs, razor-sharp covers, cross-rule watch progress
+/// bars, bound rule pills, and crisp Vermilion/Emerald update badges.
 class CustomCollectPage extends StatefulWidget {
   const CustomCollectPage({
     super.key,
@@ -82,27 +84,24 @@ class _CustomCollectPageState extends State<CustomCollectPage> {
 
             return CustomScrollView(
               slivers: <Widget>[
-                const SliverToBoxAdapter(child: SizedBox(height: 88)),
+                const SliverToBoxAdapter(child: SizedBox(height: 92)),
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
+                    padding: const EdgeInsets.fromLTRB(28, 4, 28, 18),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Row(
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
                           children: <Widget>[
-                            Icon(
-                              Icons.collections_bookmark_rounded,
-                              size: 20,
-                              color: tokens.accentPrimary,
-                            ),
-                            const SizedBox(width: 8),
                             Text(
                               '我的追番库',
                               style: TextStyle(
                                 color: tokens.textPrimary,
-                                fontSize: 18,
+                                fontSize: 20,
                                 fontWeight: FontWeight.w700,
+                                letterSpacing: -0.35,
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -110,7 +109,7 @@ class _CustomCollectPageState extends State<CustomCollectPage> {
                               '共 ${allCollectibles.length} 部',
                               style: TextStyle(
                                 color: tokens.textMuted,
-                                fontSize: 12.5,
+                                fontSize: 13,
                               ),
                             ),
                           ],
@@ -125,12 +124,12 @@ class _CustomCollectPageState extends State<CustomCollectPage> {
                   SliverFillRemaining(
                     hasScrollBody: false,
                     child: Center(
-                      child: LiquidGlassSurface(
+                      child: EditorialCard(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 28,
                           vertical: 22,
                         ),
-                        tokens: tokens,
+                        hoverLift: false,
                         child: Text(
                           '「${_selectedType.label}」分类下还没有番剧',
                           style: TextStyle(
@@ -143,19 +142,19 @@ class _CustomCollectPageState extends State<CustomCollectPage> {
                   )
                 else
                   SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(24, 4, 24, 36),
+                    padding: const EdgeInsets.fromLTRB(28, 2, 28, 40),
                     sliver: SliverLayoutBuilder(
                       builder: (context, constraints) {
                         final width = constraints.crossAxisExtent;
                         final crossAxisCount =
-                            (width / 350).floor().clamp(1, 4).toInt();
+                            (width / 360).floor().clamp(1, 4).toInt();
                         return SliverGrid(
                           gridDelegate:
                               SliverGridDelegateWithFixedCrossAxisCount(
                             crossAxisCount: crossAxisCount,
                             mainAxisSpacing: 16,
                             crossAxisSpacing: 16,
-                            mainAxisExtent: 158,
+                            mainAxisExtent: 162,
                           ),
                           delegate: SliverChildBuilderDelegate(
                             (context, index) {
@@ -168,26 +167,29 @@ class _CustomCollectPageState extends State<CustomCollectPage> {
                               );
                               final update = AnimeUpdateService.instance
                                   .getUpdateForBangumi(item.id);
-                              return _CollectLibraryCard(
-                                item: item,
-                                coverUrl: _coverOf(item),
-                                title: _titleOf(item),
-                                record: record,
-                                updateItem: update,
-                                tokens: tokens,
-                                onOpenInfo: () => context.pushNamed(
-                                  '/info/',
-                                  arguments: item,
+                              return StaggeredReveal(
+                                index: index,
+                                child: _CollectEditorialCard(
+                                  item: item,
+                                  coverUrl: _coverOf(item),
+                                  title: _titleOf(item),
+                                  record: record,
+                                  updateItem: update,
+                                  tokens: tokens,
+                                  onOpenInfo: () => context.pushNamed(
+                                    '/info/',
+                                    arguments: item,
+                                  ),
+                                  onPlay: record == null
+                                      ? null
+                                      : () {
+                                          if (update != null) {
+                                            AnimeUpdateService.instance
+                                                .markRead(item.id);
+                                          }
+                                          widget.onResumeHistory(record.history);
+                                        },
                                 ),
-                                onPlay: record == null
-                                    ? null
-                                    : () {
-                                        if (update != null) {
-                                          AnimeUpdateService.instance
-                                              .markRead(item.id);
-                                        }
-                                        widget.onResumeHistory(record.history);
-                                      },
                               );
                             },
                             childCount: filtered.length,
@@ -205,60 +207,59 @@ class _CustomCollectPageState extends State<CustomCollectPage> {
   }
 
   Widget _buildStatusTabs(
-    List<CollectedBangumi> allCollectibles,
+    List<CollectedBangumi> all,
     LiquidGlassTokens tokens,
   ) {
-    return LiquidGlassSurface(
-      borderRadius: const BorderRadius.all(Radius.circular(18)),
-      padding: const EdgeInsets.all(5),
-      blur: 18,
-      tokens: tokens,
-      child: Row(
-        children: <Widget>[
-          for (final type in _tabs)
-            Expanded(
-              child: LiquidSpringPress(
-                pressedScale: 0.96,
+    final onPrimary = tokens.isDark ? const Color(0xFF111113) : Colors.white;
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: <Widget>[
+        for (final type in _tabs)
+          Builder(
+            builder: (context) {
+              final selected = _selectedType == type;
+              final count = all.where((e) => e.type == type.value).length;
+              return LiquidDroplet(
+                hoverScaleX: 1.03,
+                hoverScaleY: 1.04,
+                pressScale: 0.94,
                 onTap: () => setState(() => _selectedType = type),
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  duration: const Duration(milliseconds: 220),
+                  curve: const Cubic(0.22, 1.0, 0.36, 1.0),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 15,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(13),
-                    color: _selectedType == type
-                        ? tokens.accentPrimary.withValues(
-                            alpha: tokens.isDark ? 0.26 : 0.18,
-                          )
-                        : Colors.transparent,
-                    border: Border.all(
-                      color: _selectedType == type
-                          ? tokens.accentPrimary.withValues(alpha: 0.45)
-                          : Colors.transparent,
-                    ),
+                    borderRadius: BorderRadius.circular(999),
+                    color: selected ? tokens.accentPrimary : tokens.quietSurface,
+                    border: selected
+                        ? null
+                        : Border.all(color: tokens.hairlineBorder),
                   ),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
                       Text(
                         type.label,
                         style: TextStyle(
-                          color: _selectedType == type
-                              ? (tokens.isDark
-                                  ? Colors.white
-                                  : tokens.accentPrimary)
-                              : tokens.textSecondary,
+                          color: selected ? onPrimary : tokens.textPrimary,
                           fontSize: 13,
-                          fontWeight: _selectedType == type
-                              ? FontWeight.w700
-                              : FontWeight.w500,
+                          fontWeight:
+                              selected ? FontWeight.w700 : FontWeight.w500,
                         ),
                       ),
-                      const SizedBox(width: 5),
+                      const SizedBox(width: 6),
                       Text(
-                        '${allCollectibles.where((c) => c.type == type.value).length}',
+                        '$count',
                         style: TextStyle(
-                          color: tokens.textMuted,
+                          color: selected
+                              ? onPrimary.withValues(alpha: 0.72)
+                              : tokens.textMuted,
                           fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
                           fontFeatures: const <FontFeature>[
                             FontFeature.tabularFigures(),
                           ],
@@ -267,16 +268,16 @@ class _CustomCollectPageState extends State<CustomCollectPage> {
                     ],
                   ),
                 ),
-              ),
-            ),
-        ],
-      ),
+              );
+            },
+          ),
+      ],
     );
   }
 }
 
-class _CollectLibraryCard extends StatelessWidget {
-  const _CollectLibraryCard({
+class _CollectEditorialCard extends StatefulWidget {
+  const _CollectEditorialCard({
     required this.item,
     required this.coverUrl,
     required this.title,
@@ -297,221 +298,235 @@ class _CollectLibraryCard extends StatelessWidget {
   final VoidCallback? onPlay;
 
   @override
-  Widget build(BuildContext context) {
-    final ratio = (record?.progressRatio ?? 0.0).clamp(0.0, 1.0).toDouble();
-    final hasUpdate = updateItem != null;
+  State<_CollectEditorialCard> createState() => _CollectEditorialCardState();
+}
 
-    return LiquidGlassSurface(
-      borderRadius: const BorderRadius.all(Radius.circular(20)),
-      padding: const EdgeInsets.all(12),
-      blur: 18,
-      tokens: tokens,
-      onTap: onOpenInfo,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              NetworkImgLayer(
-                src: coverUrl,
-                width: 92,
-                height: 132,
-                borderRadius: BorderRadius.circular(13),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Padding(
-                      padding: EdgeInsets.only(right: hasUpdate ? 76 : 0),
-                      child: Text(
-                        title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: tokens.textPrimary,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          height: 1.25,
-                        ),
-                      ),
+class _CollectEditorialCardState extends State<_CollectEditorialCard> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = widget.tokens;
+    final item = widget.item;
+    final record = widget.record;
+    final updateItem = widget.updateItem;
+    final onPrimary = tokens.isDark ? const Color(0xFF111113) : Colors.white;
+
+    final progressLabel = record == null
+        ? '尚未开始观看'
+        : record.duration != null
+            ? '已看至 第 ${record.episodeNumber} 集 · ${formatDuration(record.position)} / ${formatDuration(record.duration!)}'
+            : '已看至 第 ${record.episodeNumber} 集 · ${formatDuration(record.position)}';
+
+    final isRuleUpdate = updateItem != null &&
+        updateItem.sourceKind == AnimeUpdateSourceKind.ruleSource;
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: EditorialCard(
+        borderRadius: const BorderRadius.all(Radius.circular(18)),
+        padding: const EdgeInsets.all(12),
+        onTap: widget.onOpenInfo,
+        child: Row(
+          children: <Widget>[
+            // Razor-sharp cover with smooth hover zoom & Hero flight.
+            Hero(
+              tag: 'anime-poster-${item.id}',
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: SizedBox(
+                  width: 92,
+                  height: 136,
+                  child: AnimatedScale(
+                    scale: _hovered ? 1.055 : 1.0,
+                    duration: const Duration(milliseconds: 360),
+                    curve: const Cubic(0.22, 1.0, 0.36, 1.0),
+                    child: NetworkImgLayer(
+                      src: widget.coverUrl,
+                      width: 92,
+                      height: 136,
+                      borderRadius: BorderRadius.zero,
                     ),
-                    const SizedBox(height: 6),
-                    if (record != null)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2.5,
-                        ),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(999),
-                          color:
-                              tokens.accentSecondary.withValues(alpha: 0.16),
-                          border: Border.all(
-                            color:
-                                tokens.accentSecondary.withValues(alpha: 0.36),
-                          ),
-                        ),
-                        child: Text(
-                          '规则 · ${record!.pluginName}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: tokens.accentSecondary,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      )
-                    else
-                      Text(
-                        item.airDate.isNotEmpty
-                            ? '放送日期 ${item.airDate}'
-                            : '尚未开始观看',
-                        style: TextStyle(
-                          color: tokens.textMuted,
-                          fontSize: 11.5,
-                        ),
-                      ),
-                    const Spacer(),
-                    Text(
-                      record != null
-                          ? '已看至 第 ${record!.episodeNumber} 集 · ${formatDuration(record!.position)}'
-                          : '点击进入详情选择播放源',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: tokens.textSecondary,
-                        fontSize: 11.5,
-                        fontFeatures: const <FontFeature>[
-                          FontFeature.tabularFigures(),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    if (record != null) ...<Widget>[
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(999),
-                        child: SizedBox(
-                          height: 4,
-                          child: LinearProgressIndicator(
-                            value: ratio,
-                            backgroundColor: tokens.isDark
-                                ? Colors.white.withValues(alpha: 0.12)
-                                : const Color(0xFF0F172A)
-                                    .withValues(alpha: 0.10),
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              hasUpdate ? tokens.danger : tokens.accentPrimary,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                    ],
-                    Row(
-                      children: <Widget>[
-                        if (onPlay != null) ...<Widget>[
-                          LiquidSpringPress(
-                            pressedScale: 0.94,
-                            onTap: onPlay,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 11,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(10),
-                                gradient: LinearGradient(
-                                  colors: <Color>[
-                                    tokens.accentPrimary
-                                        .withValues(alpha: 0.28),
-                                    tokens.accentSecondary
-                                        .withValues(alpha: 0.22),
-                                  ],
-                                ),
-                                border: Border.all(
-                                  color: tokens.accentPrimary
-                                      .withValues(alpha: 0.50),
-                                ),
-                              ),
-                              child: Text(
-                                hasUpdate ? '看新集' : '续播',
-                                style: TextStyle(
-                                  color: tokens.isDark
-                                      ? Colors.white
-                                      : tokens.accentPrimary,
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                        ],
-                        LiquidSpringPress(
-                          pressedScale: 0.94,
-                          onTap: onOpenInfo,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(10),
-                              color: tokens.isDark
-                                  ? Colors.white.withValues(alpha: 0.06)
-                                  : const Color(0xFF0F172A)
-                                      .withValues(alpha: 0.05),
-                              border: Border.all(color: tokens.borderSubtle),
-                            ),
-                            child: Text(
-                              '进入详情',
-                              style: TextStyle(
-                                color: tokens.textSecondary,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          if (hasUpdate)
-            Positioned(
-              top: 0,
-              right: 0,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 3,
-                ),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(999),
-                  color: tokens.danger,
-                  boxShadow: <BoxShadow>[
-                    BoxShadow(
-                      color: tokens.danger.withValues(alpha: 0.50),
-                      blurRadius: 10,
-                    ),
-                  ],
-                ),
-                child: Text(
-                  '新更第${updateItem!.latestEpisode}集',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
             ),
-        ],
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          widget.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: tokens.textPrimary,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            height: 1.25,
+                            letterSpacing: -0.15,
+                          ),
+                        ),
+                      ),
+                      if (updateItem != null) ...<Widget>[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(999),
+                            color: isRuleUpdate
+                                ? tokens.success
+                                : tokens.accentEditorial,
+                          ),
+                          child: Text(
+                            '新更第${updateItem.latestEpisode}集',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  if (record != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2.5,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(999),
+                        color: tokens.quietSurface,
+                        border: Border.all(color: tokens.hairlineBorder),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Container(
+                            width: 5.5,
+                            height: 5.5,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: tokens.success,
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              '规则 · ${record.pluginName}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: tokens.textSecondary,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  const Spacer(),
+                  Text(
+                    progressLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: tokens.textMuted,
+                      fontSize: 11.5,
+                      fontFeatures: const <FontFeature>[
+                        FontFeature.tabularFigures(),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: SizedBox(
+                      height: 3.5,
+                      child: LinearProgressIndicator(
+                        value: record?.progressRatio ?? 0.0,
+                        backgroundColor: tokens.quietSurface,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          updateItem != null
+                              ? tokens.accentEditorial
+                              : tokens.accentPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 9),
+                  Row(
+                    children: <Widget>[
+                      if (widget.onPlay != null) ...<Widget>[
+                        LiquidDroplet(
+                          onTap: widget.onPlay,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(999),
+                              color: updateItem != null
+                                  ? tokens.accentEditorial
+                                  : tokens.accentPrimary,
+                            ),
+                            child: Text(
+                              updateItem != null ? '看新集' : '续播',
+                              style: TextStyle(
+                                color: updateItem != null
+                                    ? Colors.white
+                                    : onPrimary,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      LiquidDroplet(
+                        onTap: widget.onOpenInfo,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(999),
+                            color: tokens.quietSurface,
+                            border: Border.all(color: tokens.hairlineBorder),
+                          ),
+                          child: Text(
+                            '进入详情',
+                            style: TextStyle(
+                              color: tokens.textSecondary,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -1,16 +1,18 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/physics.dart';
+import 'package:kazumi/custom/motion/liquid_motion.dart';
 import 'package:kazumi/custom/storage/custom_storage.dart';
 
-/// Visual design tokens for the Kazumi Liquid Glass theme.
+/// Porcelain & Ink design tokens for the Kazumi Liquid Glass x Editorial UI.
 @immutable
 class LiquidGlassTokens {
   const LiquidGlassTokens({
     required this.isDark,
     required this.bgMode,
     required this.surfaceBg,
+    required this.elevatedSurface,
+    required this.quietSurface,
     required this.cardSurface,
     required this.textPrimary,
     required this.textSecondary,
@@ -20,9 +22,11 @@ class LiquidGlassTokens {
     required this.borderSpecularTop,
     required this.borderBottom,
     required this.borderSubtle,
-    required this.chromaticSheen,
+    required this.hairlineBorder,
     required this.accentPrimary,
+    required this.accentEditorial,
     required this.accentSecondary,
+    required this.ratingAmber,
     required this.danger,
     required this.warning,
     required this.success,
@@ -33,6 +37,8 @@ class LiquidGlassTokens {
   final bool isDark;
   final CustomBgMode bgMode;
   final Color surfaceBg;
+  final Color elevatedSurface;
+  final Color quietSurface;
   final Color cardSurface;
   final Color textPrimary;
   final Color textSecondary;
@@ -42,9 +48,11 @@ class LiquidGlassTokens {
   final Color borderSpecularTop;
   final Color borderBottom;
   final Color borderSubtle;
-  final LinearGradient chromaticSheen;
+  final Color hairlineBorder;
   final Color accentPrimary;
+  final Color accentEditorial;
   final Color accentSecondary;
+  final Color ratingAmber;
   final Color danger;
   final Color warning;
   final Color success;
@@ -78,109 +86,105 @@ class LiquidGlassTokens {
     }
 
     if (isDarkMode) {
-      final double baseAlpha = bgMode == CustomBgMode.wallpaper ? 0.60 : 0.50;
-      final double strongAlpha = bgMode == CustomBgMode.wallpaper ? 0.84 : 0.78;
       return LiquidGlassTokens(
         isDark: true,
         bgMode: bgMode,
         surfaceBg: resolvedSurfaceBg,
-        cardSurface: const Color(0xFF141925).withValues(alpha: 0.62),
-        textPrimary: const Color(0xFFF4F7FC),
-        textSecondary: const Color(0xFFA6B3C9),
-        textMuted: const Color(0xFF707E96),
-        glassTint: const Color(0xFF151B28).withValues(alpha: baseAlpha),
-        glassStrongTint: const Color(0xFF121723).withValues(alpha: strongAlpha),
-        borderSpecularTop: Colors.white.withValues(alpha: 0.24),
-        borderBottom: Colors.white.withValues(alpha: 0.06),
-        borderSubtle: Colors.white.withValues(alpha: 0.11),
-        chromaticSheen: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: <Color>[
-            const Color(0xFF5EEAD4).withValues(alpha: 0.10),
-            Colors.white.withValues(alpha: 0.04),
-            const Color(0xFF38BDF8).withValues(alpha: 0.08),
-          ],
-          stops: const <double>[0.0, 0.52, 1.0],
-        ),
-        accentPrimary: const Color(0xFF5EEAD4),
-        accentSecondary: const Color(0xFF38BDF8),
-        danger: const Color(0xFFFB7185),
-        warning: const Color(0xFFFBBF24),
-        success: const Color(0xFF34D399),
+        elevatedSurface: const Color(0xFF18181B),
+        quietSurface: const Color(0xFF202024),
+        cardSurface: const Color(0xFF18181B),
+        textPrimary: const Color(0xFFF5F5F7),
+        textSecondary: const Color(0xFFA1A1A6),
+        textMuted: const Color(0xFF6E6E73),
+        glassTint: const Color(0xFF1A1A1E).withValues(alpha: 0.60),
+        glassStrongTint: const Color(0xFF18181C).withValues(alpha: 0.86),
+        borderSpecularTop: Colors.white.withValues(alpha: 0.34),
+        borderBottom: Colors.black.withValues(alpha: 0.32),
+        borderSubtle: Colors.white.withValues(alpha: 0.12),
+        hairlineBorder: const Color(0x1AFFFFFF),
+        accentPrimary: const Color(0xFFF5F5F7),
+        accentEditorial: const Color(0xFFE5484D),
+        accentSecondary: const Color(0xFFA1A1A6),
+        ratingAmber: const Color(0xFFD97706),
+        danger: const Color(0xFFE5484D),
+        warning: const Color(0xFFD97706),
+        success: const Color(0xFF16A34A),
         glassShadow: <BoxShadow>[
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.34),
-            blurRadius: 28,
-            offset: const Offset(0, 12),
+            color: Colors.black.withValues(alpha: 0.36),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
             spreadRadius: -6,
           ),
           BoxShadow(
-            color: const Color(0xFF38BDF8).withValues(alpha: 0.05),
-            blurRadius: 16,
+            color: Colors.black.withValues(alpha: 0.20),
+            blurRadius: 6,
             offset: const Offset(0, 2),
           ),
         ],
         strongGlassShadow: <BoxShadow>[
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.48),
-            blurRadius: 40,
+            color: Colors.black.withValues(alpha: 0.50),
+            blurRadius: 42,
             offset: const Offset(0, 18),
             spreadRadius: -8,
+          ),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.24),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
           ),
         ],
       );
     }
 
-    final double baseAlpha = bgMode == CustomBgMode.wallpaper ? 0.70 : 0.64;
-    final double strongAlpha = bgMode == CustomBgMode.wallpaper ? 0.90 : 0.86;
     return LiquidGlassTokens(
       isDark: false,
       bgMode: bgMode,
       surfaceBg: resolvedSurfaceBg,
-      cardSurface: Colors.white.withValues(alpha: 0.72),
-      textPrimary: const Color(0xFF0F172A),
-      textSecondary: const Color(0xFF475569),
-      textMuted: const Color(0xFF64748B),
-      glassTint: Colors.white.withValues(alpha: baseAlpha),
-      glassStrongTint: Colors.white.withValues(alpha: strongAlpha),
-      borderSpecularTop: Colors.white.withValues(alpha: 0.92),
-      borderBottom: const Color(0xFF0F172A).withValues(alpha: 0.08),
-      borderSubtle: const Color(0xFF0F172A).withValues(alpha: 0.10),
-      chromaticSheen: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: <Color>[
-          const Color(0xFF0EA5E9).withValues(alpha: 0.08),
-          Colors.white.withValues(alpha: 0.35),
-          const Color(0xFF6366F1).withValues(alpha: 0.07),
-        ],
-        stops: const <double>[0.0, 0.5, 1.0],
-      ),
-      accentPrimary: const Color(0xFF0EA5E9),
-      accentSecondary: const Color(0xFF6366F1),
-      danger: const Color(0xFFE11D48),
+      elevatedSurface: const Color(0xFFFFFFFF),
+      quietSurface: const Color(0xFFF5F5F7),
+      cardSurface: const Color(0xFFFFFFFF),
+      textPrimary: const Color(0xFF111113),
+      textSecondary: const Color(0xFF6E6E73),
+      textMuted: const Color(0xFFA1A1A6),
+      glassTint: const Color(0xFFFFFFFF).withValues(alpha: 0.62),
+      glassStrongTint: const Color(0xFFFFFFFF).withValues(alpha: 0.88),
+      borderSpecularTop: const Color(0xFFFFFFFF).withValues(alpha: 0.98),
+      borderBottom: const Color(0xFF000000).withValues(alpha: 0.08),
+      borderSubtle: const Color(0xFF000000).withValues(alpha: 0.08),
+      hairlineBorder: const Color(0x12000000),
+      accentPrimary: const Color(0xFF111113),
+      accentEditorial: const Color(0xFFE5484D),
+      accentSecondary: const Color(0xFF6E6E73),
+      ratingAmber: const Color(0xFFD97706),
+      danger: const Color(0xFFE5484D),
       warning: const Color(0xFFD97706),
-      success: const Color(0xFF059669),
+      success: const Color(0xFF16A34A),
       glassShadow: <BoxShadow>[
         BoxShadow(
-          color: const Color(0xFF0F172A).withValues(alpha: 0.08),
+          color: Colors.black.withValues(alpha: 0.06),
           blurRadius: 24,
-          offset: const Offset(0, 10),
-          spreadRadius: -6,
+          offset: const Offset(0, 8),
+          spreadRadius: -4,
         ),
         BoxShadow(
-          color: const Color(0xFF0EA5E9).withValues(alpha: 0.05),
-          blurRadius: 14,
-          offset: const Offset(0, 2),
+          color: Colors.black.withValues(alpha: 0.04),
+          blurRadius: 4,
+          offset: const Offset(0, 1),
         ),
       ],
       strongGlassShadow: <BoxShadow>[
         BoxShadow(
-          color: const Color(0xFF0F172A).withValues(alpha: 0.14),
-          blurRadius: 36,
+          color: Colors.black.withValues(alpha: 0.11),
+          blurRadius: 38,
           offset: const Offset(0, 16),
-          spreadRadius: -8,
+          spreadRadius: -6,
+        ),
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.05),
+          blurRadius: 8,
+          offset: const Offset(0, 2),
         ),
       ],
     );
@@ -191,7 +195,7 @@ class LiquidGlassTokens {
       LiquidGlassTokens.fromStorage(CustomStorage.instance);
 }
 
-/// Builds a clean Material 3 [ThemeData] aligned with [CustomStorage].
+/// Builds a crisp Porcelain & Ink Material 3 [ThemeData] matching [CustomStorage].
 ThemeData buildCustomThemeData(CustomStorage storage) {
   final tokens = LiquidGlassTokens.fromStorage(storage);
   final brightness = tokens.isDark ? Brightness.dark : Brightness.light;
@@ -201,10 +205,13 @@ ThemeData buildCustomThemeData(CustomStorage storage) {
   );
   final colorScheme = baseColorScheme.copyWith(
     primary: tokens.accentPrimary,
-    secondary: tokens.accentSecondary,
+    onPrimary: tokens.isDark ? const Color(0xFF111113) : Colors.white,
+    secondary: tokens.accentEditorial,
+    onSecondary: Colors.white,
     surface: tokens.surfaceBg,
     onSurface: tokens.textPrimary,
     error: tokens.danger,
+    outline: tokens.hairlineBorder,
   );
 
   return ThemeData(
@@ -214,23 +221,23 @@ ThemeData buildCustomThemeData(CustomStorage storage) {
     colorScheme: colorScheme,
     scaffoldBackgroundColor: Colors.transparent,
     canvasColor: tokens.surfaceBg,
-    dividerColor: tokens.borderSubtle,
+    dividerColor: tokens.hairlineBorder,
     splashFactory: NoSplash.splashFactory,
     highlightColor: Colors.transparent,
     hoverColor: tokens.isDark
         ? Colors.white.withValues(alpha: 0.05)
-        : const Color(0xFF0F172A).withValues(alpha: 0.04),
+        : Colors.black.withValues(alpha: 0.035),
     iconTheme: IconThemeData(color: tokens.textPrimary, size: 20),
     textTheme: TextTheme(
       headlineMedium: TextStyle(
         color: tokens.textPrimary,
         fontWeight: FontWeight.w700,
-        letterSpacing: -0.4,
+        letterSpacing: -0.5,
       ),
       titleLarge: TextStyle(
         color: tokens.textPrimary,
         fontWeight: FontWeight.w600,
-        letterSpacing: -0.2,
+        letterSpacing: -0.25,
       ),
       titleMedium: TextStyle(
         color: tokens.textPrimary,
@@ -248,7 +255,8 @@ ThemeData buildCustomThemeData(CustomStorage storage) {
       decoration: BoxDecoration(
         color: tokens.glassStrongTint,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: tokens.borderSpecularTop, width: 0.8),
+        border: Border.all(color: tokens.borderSubtle, width: 1.0),
+        boxShadow: tokens.glassShadow,
       ),
       textStyle: TextStyle(
         color: tokens.textPrimary,
@@ -260,27 +268,34 @@ ThemeData buildCustomThemeData(CustomStorage storage) {
       radius: const Radius.circular(999),
       thickness: const WidgetStatePropertyAll<double>(6),
       thumbColor: WidgetStatePropertyAll<Color>(
-        tokens.textMuted.withValues(alpha: 0.35),
+        tokens.textMuted.withValues(alpha: 0.38),
       ),
     ),
   );
 }
 
-/// Frosted Liquid Glass container with layered specular top rim, chromatic
-/// sheen, and soft ambient elevation shadow.
-class LiquidGlassSurface extends StatelessWidget {
+/// Crystal-clear Apple iOS 26 / `bilalgursen/liquid-glass` floating glass chrome:
+/// - Pure neutral translucent `BackdropFilter` (ZERO interior haze or diagonal smear!)
+/// - Bevel-only `CustomPainter` rim: outer contact hairline, Fresnel top-left
+///   white specular arc, ultra-subtle 0.75px prismatic grazing rim glint,
+///   inner bottom meniscus shading, and live cursor-tracked specular gleam.
+///
+/// Reserved strictly for floating chrome (navbars, popovers, HUD, toasts, badges).
+class LiquidGlassSurface extends StatefulWidget {
   const LiquidGlassSurface({
     super.key,
     required this.child,
     this.borderRadius = const BorderRadius.all(Radius.circular(20)),
     this.padding,
     this.strong = false,
-    this.blur = 22.0,
+    this.blur = 18.0,
     this.tintColor,
     this.width,
     this.height,
     this.onTap,
     this.tokens,
+    this.elevationFactor = 0.0,
+    this.trackPointer = true,
   });
 
   final Widget child;
@@ -293,118 +308,349 @@ class LiquidGlassSurface extends StatelessWidget {
   final double? height;
   final VoidCallback? onTap;
   final LiquidGlassTokens? tokens;
+  final double elevationFactor;
+  final bool trackPointer;
+
+  @override
+  State<LiquidGlassSurface> createState() => _LiquidGlassSurfaceState();
+}
+
+class _LiquidGlassSurfaceState extends State<LiquidGlassSurface> {
+  Offset? _pointerLocal;
 
   @override
   Widget build(BuildContext context) {
-    final resolvedTokens = tokens ?? LiquidGlassTokens.current();
-    final resolvedRadius = borderRadius.resolve(Directionality.of(context));
-    final fillColor = tintColor ??
-        (strong ? resolvedTokens.glassStrongTint : resolvedTokens.glassTint);
+    final resolvedTokens = widget.tokens ?? LiquidGlassTokens.current();
+    final resolvedRadius = widget.borderRadius.resolve(Directionality.of(context));
+    final elev = widget.elevationFactor.clamp(0.0, 1.0).toDouble();
 
-    Widget content = CustomPaint(
-      foregroundPainter: _SpecularRimPainter(
+    final baseFill = widget.tintColor ??
+        (widget.strong ? resolvedTokens.glassStrongTint : resolvedTokens.glassTint);
+    final effectiveFill = elev > 0.0 && widget.tintColor == null
+        ? baseFill.withValues(
+            alpha: (baseFill.a + elev * 0.14).clamp(0.0, 0.94).toDouble(),
+          )
+        : baseFill;
+
+    final shadows = widget.strong
+        ? resolvedTokens.strongGlassShadow
+        : <BoxShadow>[
+            BoxShadow(
+              color: Colors.black.withValues(
+                alpha: (resolvedTokens.isDark ? 0.34 : 0.065) + elev * 0.055,
+              ),
+              blurRadius: 22.0 + elev * 14.0,
+              offset: Offset(0, 7.0 + elev * 5.0),
+              spreadRadius: -4.0,
+            ),
+            BoxShadow(
+              color: Colors.black.withValues(
+                alpha: (resolvedTokens.isDark ? 0.18 : 0.04) + elev * 0.025,
+              ),
+              blurRadius: 5.0 + elev * 3.0,
+              offset: const Offset(0, 1.5),
+            ),
+          ];
+
+    Widget interior = CustomPaint(
+      foregroundPainter: _CrystalBevelPainter(
         borderRadius: resolvedRadius,
-        topColor: resolvedTokens.borderSpecularTop,
-        midColor: resolvedTokens.borderSubtle,
-        bottomColor: resolvedTokens.borderBottom,
+        isDark: resolvedTokens.isDark,
+        elevationFactor: elev,
+        pointerLocal: _pointerLocal,
       ),
       child: Container(
-        width: width,
-        height: height,
-        padding: padding,
-        decoration: BoxDecoration(
-          borderRadius: resolvedRadius,
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: <Color>[
-              fillColor.withValues(
-                alpha: (fillColor.a + (resolvedTokens.isDark ? 0.06 : 0.08))
-                    .clamp(0.0, 1.0)
-                    .toDouble(),
-              ),
-              fillColor,
-            ],
-          ),
-        ),
-        foregroundDecoration: BoxDecoration(
-          borderRadius: resolvedRadius,
-          gradient: resolvedTokens.chromaticSheen,
-        ),
-        child: child,
+        width: widget.width,
+        height: widget.height,
+        padding: widget.padding,
+        color: effectiveFill,
+        child: widget.child,
       ),
     );
 
-    if (onTap != null) {
-      content = MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: content,
-        ),
+    if (widget.onTap != null) {
+      interior = GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: interior,
       );
     }
 
-    return DecoratedBox(
+    Widget surface = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: resolvedRadius,
-        boxShadow: strong
-            ? resolvedTokens.strongGlassShadow
-            : resolvedTokens.glassShadow,
+        boxShadow: shadows,
       ),
       child: ClipRRect(
         borderRadius: resolvedRadius,
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-          child: content,
+          filter: ImageFilter.blur(sigmaX: widget.blur, sigmaY: widget.blur),
+          child: interior,
         ),
       ),
     );
+
+    if (widget.trackPointer || widget.onTap != null) {
+      surface = MouseRegion(
+        cursor:
+            widget.onTap != null ? SystemMouseCursors.click : MouseCursor.defer,
+        onHover: widget.trackPointer
+            ? (event) {
+                if (_pointerLocal != event.localPosition) {
+                  setState(() => _pointerLocal = event.localPosition);
+                }
+              }
+            : null,
+        onExit: widget.trackPointer
+            ? (_) {
+                if (_pointerLocal != null) {
+                  setState(() => _pointerLocal = null);
+                }
+              }
+            : null,
+        child: surface,
+      );
+    }
+
+    return surface;
   }
 }
 
-class _SpecularRimPainter extends CustomPainter {
-  const _SpecularRimPainter({
+class _CrystalBevelPainter extends CustomPainter {
+  const _CrystalBevelPainter({
     required this.borderRadius,
-    required this.topColor,
-    required this.midColor,
-    required this.bottomColor,
+    required this.isDark,
+    required this.elevationFactor,
+    required this.pointerLocal,
   });
 
   final BorderRadius borderRadius;
-  final Color topColor;
-  final Color midColor;
-  final Color bottomColor;
+  final bool isDark;
+  final double elevationFactor;
+  final Offset? pointerLocal;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     final rect = Offset.zero & size;
-    final rrect = borderRadius.toRRect(rect).deflate(0.5);
-    final paint = Paint()
+    final outerRRect = borderRadius.toRRect(rect).deflate(0.5);
+    final innerRRect = borderRadius.toRRect(rect).deflate(1.5);
+
+    // 1. Subtle inner bottom meniscus shading (1.5px rim only).
+    final meniscusPaint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0
+      ..strokeWidth = 1.5
       ..shader = LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: <Color>[topColor, midColor, bottomColor],
-        stops: const <double>[0.0, 0.42, 1.0],
+        colors: <Color>[
+          Colors.transparent,
+          Colors.transparent,
+          Colors.black.withValues(alpha: isDark ? 0.28 : 0.055),
+        ],
+        stops: const <double>[0.0, 0.72, 1.0],
       ).createShader(rect);
-    canvas.drawRRect(rrect, paint);
+    canvas.drawRRect(innerRRect, meniscusPaint);
+
+    // 2. Ultra-subtle 0.75px prismatic grazing rim glint ONLY on the curved bevel edge.
+    final prismAlpha = isDark ? 0.11 : 0.13;
+    final prismPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.75
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: <Color>[
+          const Color(0xFFFFD6D6).withValues(alpha: prismAlpha),
+          Colors.transparent,
+          const Color(0xFFD6E8FF).withValues(alpha: prismAlpha),
+        ],
+        stops: const <double>[0.0, 0.5, 1.0],
+      ).createShader(rect);
+    canvas.drawRRect(innerRRect, prismPaint);
+
+    // 3. Bright Fresnel top-left white specular arc.
+    final fresnelPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.25
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: <Color>[
+          Colors.white.withValues(alpha: isDark ? 0.36 : 0.98),
+          Colors.white.withValues(alpha: isDark ? 0.10 : 0.52),
+          Colors.transparent,
+        ],
+        stops: const <double>[0.0, 0.38, 0.78],
+      ).createShader(rect);
+    canvas.drawRRect(innerRRect, fresnelPaint);
+
+    // 4. Outer crisp contact hairline so white glass pops sharply over #FFFFFF.
+    final contactAlpha = isDark
+        ? (0.12 + elevationFactor * 0.06)
+        : (0.08 + elevationFactor * 0.045);
+    final contactPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0
+      ..color = (isDark ? Colors.white : Colors.black)
+          .withValues(alpha: contactAlpha.clamp(0.0, 1.0).toDouble());
+    canvas.drawRRect(outerRRect, contactPaint);
+
+    // 5. Live cursor-tracked specular gleam along the bevel edge.
+    final pointer = pointerLocal;
+    if (pointer != null) {
+      final nx = ((pointer.dx / size.width) * 2.0 - 1.0)
+          .clamp(-1.0, 1.0)
+          .toDouble();
+      final ny = ((pointer.dy / size.height) * 2.0 - 1.0)
+          .clamp(-1.0, 1.0)
+          .toDouble();
+      final gleamPaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8
+        ..shader = RadialGradient(
+          center: Alignment(nx, ny),
+          radius: 0.65,
+          colors: <Color>[
+            Colors.white.withValues(alpha: isDark ? 0.42 : 0.95),
+            Colors.white.withValues(alpha: 0.0),
+          ],
+        ).createShader(rect);
+      canvas.drawRRect(outerRRect, gleamPaint);
+    }
   }
 
   @override
-  bool shouldRepaint(covariant _SpecularRimPainter oldDelegate) {
+  bool shouldRepaint(covariant _CrystalBevelPainter oldDelegate) {
     return oldDelegate.borderRadius != borderRadius ||
-        oldDelegate.topColor != topColor ||
-        oldDelegate.midColor != midColor ||
-        oldDelegate.bottomColor != bottomColor;
+        oldDelegate.isDark != isDark ||
+        oldDelegate.elevationFactor != elevationFactor ||
+        oldDelegate.pointerLocal != pointerLocal;
   }
 }
 
-/// Tactile spring scale-down wrapper inspired by Liquid Glass micro-press physics.
-class LiquidSpringPress extends StatefulWidget {
+/// Crisp pure-white architectural gallery card (or `#18181B` in dark mode)
+/// with hairline border, smooth `-3px` hover lift, soft gallery shadow bloom,
+/// and tactile press response. Zero blur or haze.
+class EditorialCard extends StatefulWidget {
+  const EditorialCard({
+    super.key,
+    required this.child,
+    this.borderRadius = const BorderRadius.all(Radius.circular(18)),
+    this.padding,
+    this.onTap,
+    this.hoverLift = true,
+    this.backgroundColor,
+  });
+
+  final Widget child;
+  final BorderRadiusGeometry borderRadius;
+  final EdgeInsetsGeometry? padding;
+  final VoidCallback? onTap;
+  final bool hoverLift;
+  final Color? backgroundColor;
+
+  @override
+  State<EditorialCard> createState() => _EditorialCardState();
+}
+
+class _EditorialCardState extends State<EditorialCard> {
+  static const Cubic _curve = Cubic(0.22, 1.0, 0.36, 1.0);
+
+  bool _hovered = false;
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = LiquidGlassTokens.current();
+    final resolvedRadius =
+        widget.borderRadius.resolve(Directionality.of(context));
+    final interactive = widget.onTap != null;
+    final lifted = widget.hoverLift && _hovered && !_pressed;
+    final bgColor = widget.backgroundColor ?? tokens.elevatedSurface;
+
+    final shadow = <BoxShadow>[
+      BoxShadow(
+        color: Colors.black.withValues(
+          alpha: tokens.isDark
+              ? (lifted ? 0.42 : 0.24)
+              : (lifted ? 0.085 : 0.04),
+        ),
+        blurRadius: lifted ? 26 : 14,
+        offset: Offset(0, lifted ? 10 : 4),
+        spreadRadius: lifted ? -4 : -2,
+      ),
+      BoxShadow(
+        color: Colors.black.withValues(
+          alpha: tokens.isDark ? 0.18 : 0.025,
+        ),
+        blurRadius: 4,
+        offset: const Offset(0, 1),
+      ),
+    ];
+
+    Widget card = AnimatedContainer(
+      duration: const Duration(milliseconds: 240),
+      curve: _curve,
+      transform: Matrix4.translationValues(0.0, lifted ? -3.0 : 0.0, 0.0),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: resolvedRadius,
+        border: Border.all(
+          color: lifted
+              ? (tokens.isDark
+                  ? Colors.white.withValues(alpha: 0.16)
+                  : Colors.black.withValues(alpha: 0.12))
+              : tokens.hairlineBorder,
+          width: 1.0,
+        ),
+        boxShadow: shadow,
+      ),
+      child: ClipRRect(
+        borderRadius: resolvedRadius,
+        child: Padding(
+          padding: widget.padding ?? EdgeInsets.zero,
+          child: widget.child,
+        ),
+      ),
+    );
+
+    if (interactive) {
+      card = AnimatedScale(
+        scale: _pressed ? 0.98 : 1.0,
+        duration: const Duration(milliseconds: 140),
+        curve: Curves.easeOutCubic,
+        child: card,
+      );
+    }
+
+    return MouseRegion(
+      cursor: interactive ? SystemMouseCursors.click : MouseCursor.defer,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() {
+        _hovered = false;
+        _pressed = false;
+      }),
+      child: interactive
+          ? Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerDown: (_) => setState(() => _pressed = true),
+              onPointerUp: (_) => setState(() => _pressed = false),
+              onPointerCancel: (_) => setState(() => _pressed = false),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: widget.onTap,
+                child: card,
+              ),
+            )
+          : card,
+    );
+  }
+}
+
+/// Backward-compatible tactile spring press wrapper powered by [LiquidDroplet]'s
+/// analytical spring physics.
+class LiquidSpringPress extends StatelessWidget {
   const LiquidSpringPress({
     super.key,
     required this.child,
@@ -423,99 +669,16 @@ class LiquidSpringPress extends StatefulWidget {
   final MouseCursor cursor;
 
   @override
-  State<LiquidSpringPress> createState() => _LiquidSpringPressState();
-}
-
-class _LiquidSpringPressState extends State<LiquidSpringPress>
-    with SingleTickerProviderStateMixin {
-  static const SpringDescription _pressSpring = SpringDescription(
-    mass: 1.0,
-    stiffness: 560.0,
-    damping: 26.0,
-  );
-  static const SpringDescription _releaseSpring = SpringDescription(
-    mass: 1.0,
-    stiffness: 420.0,
-    damping: 18.0,
-  );
-
-  late final AnimationController _scaleController;
-
-  @override
-  void initState() {
-    super.initState();
-    _scaleController = AnimationController.unbounded(
-      vsync: this,
-      value: 1.0,
-    );
-  }
-
-  @override
-  void dispose() {
-    _scaleController.dispose();
-    super.dispose();
-  }
-
-  void _animateScale(double target, SpringDescription spring) {
-    final simulation = SpringSimulation(
-      spring,
-      _scaleController.value,
-      target,
-      _scaleController.velocity,
-    );
-    _scaleController.animateWith(simulation);
-  }
-
-  void _handleDown() {
-    if (!widget.enabled) return;
-    _animateScale(widget.pressedScale, _pressSpring);
-  }
-
-  void _handleUp() {
-    if (!widget.enabled) return;
-    _animateScale(1.0, _releaseSpring);
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final interactive =
-        widget.enabled && (widget.onTap != null || widget.onLongPress != null);
-
-    Widget result = AnimatedBuilder(
-      animation: _scaleController,
-      builder: (context, child) {
-        return Transform.scale(
-          scale: _scaleController.value.clamp(0.82, 1.08).toDouble(),
-          child: child,
-        );
-      },
-      child: widget.child,
+    return LiquidDroplet(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      hoverScaleX: 1.015,
+      hoverScaleY: 1.020,
+      pressScale: pressedScale,
+      enabled: enabled,
+      cursor: cursor,
+      child: child,
     );
-
-    if (!widget.enabled) {
-      return result;
-    }
-
-    result = Listener(
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: (_) => _handleDown(),
-      onPointerUp: (_) => _handleUp(),
-      onPointerCancel: (_) => _handleUp(),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        onLongPress: widget.onLongPress,
-        child: result,
-      ),
-    );
-
-    if (interactive) {
-      result = MouseRegion(
-        cursor: widget.cursor,
-        child: result,
-      );
-    }
-
-    return result;
   }
 }

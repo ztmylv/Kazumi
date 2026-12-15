@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:kazumi/custom/storage/custom_storage.dart';
 import 'package:kazumi/custom/theme/liquid_glass_theme.dart';
 
-/// Reactive full-window background renderer supporting Solid, Ambient Glow,
-/// and Local Wallpaper modes driven by [CustomStorage.instance].
+/// Reactive full-window background renderer supporting Pure White / Solid,
+/// museum-grade subtle Ambient Glow, and Local Wallpaper modes.
 class CustomBackgroundLayer extends StatelessWidget {
   const CustomBackgroundLayer({
     super.key,
@@ -40,7 +40,7 @@ class CustomBackgroundLayer extends StatelessWidget {
   Widget _buildBackground(CustomStorage storage, LiquidGlassTokens tokens) {
     return switch (storage.bgMode) {
       CustomBgMode.solid => AnimatedContainer(
-          duration: const Duration(milliseconds: 340),
+          duration: const Duration(milliseconds: 300),
           curve: Curves.easeOutCubic,
           color: tokens.surfaceBg,
         ),
@@ -51,8 +51,6 @@ class CustomBackgroundLayer extends StatelessWidget {
       CustomBgMode.wallpaper => _WallpaperBackground(
           isDark: tokens.isDark,
           wallpaperPath: storage.wallpaperPath,
-          accentColor: tokens.accentPrimary,
-          secondaryColor: tokens.accentSecondary,
         ),
     };
   }
@@ -70,25 +68,18 @@ class _AmbientGlowBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hsl = HSLColor.fromColor(seedColor);
-    final shiftedHue = (hsl.hue + 48.0) % 360.0;
-    final secondaryGlow = hsl
-        .withHue(shiftedHue)
-        .withSaturation((hsl.saturation * 0.92).clamp(0.25, 0.95).toDouble())
-        .toColor();
-    final counterHue = (hsl.hue + 210.0) % 360.0;
-    final tertiaryGlow = hsl
-        .withHue(counterHue)
-        .withSaturation((hsl.saturation * 0.72).clamp(0.2, 0.8).toDouble())
+    final warmShift = hsl
+        .withHue((hsl.hue + 28.0) % 360.0)
+        .withSaturation((hsl.saturation * 0.65).clamp(0.15, 0.72).toDouble())
         .toColor();
 
     final baseColor =
-        isDark ? const Color(0xFF080B11) : const Color(0xFFF2F6FC);
-    final primaryAlpha = isDark ? 0.30 : 0.22;
-    final secondaryAlpha = isDark ? 0.22 : 0.16;
-    final tertiaryAlpha = isDark ? 0.16 : 0.12;
+        isDark ? const Color(0xFF0E0E10) : const Color(0xFFFFFFFF);
+    final primaryAlpha = isDark ? 0.18 : 0.075;
+    final secondaryAlpha = isDark ? 0.12 : 0.055;
 
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 520),
+      duration: const Duration(milliseconds: 480),
       curve: Curves.easeOutCubic,
       color: baseColor,
       child: Stack(
@@ -97,11 +88,11 @@ class _AmbientGlowBackground extends StatelessWidget {
           DecoratedBox(
             decoration: BoxDecoration(
               gradient: RadialGradient(
-                center: const Alignment(-0.78, -0.82),
+                center: const Alignment(-0.80, -0.88),
                 radius: 1.15,
                 colors: <Color>[
                   seedColor.withValues(alpha: primaryAlpha),
-                  seedColor.withValues(alpha: primaryAlpha * 0.28),
+                  seedColor.withValues(alpha: primaryAlpha * 0.25),
                   Colors.transparent,
                 ],
                 stops: const <double>[0.0, 0.45, 1.0],
@@ -111,39 +102,13 @@ class _AmbientGlowBackground extends StatelessWidget {
           DecoratedBox(
             decoration: BoxDecoration(
               gradient: RadialGradient(
-                center: const Alignment(0.84, -0.32),
+                center: const Alignment(0.86, -0.40),
                 radius: 1.05,
                 colors: <Color>[
-                  secondaryGlow.withValues(alpha: secondaryAlpha),
-                  secondaryGlow.withValues(alpha: secondaryAlpha * 0.24),
-                  Colors.transparent,
-                ],
-                stops: const <double>[0.0, 0.5, 1.0],
-              ),
-            ),
-          ),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: const Alignment(0.05, 0.95),
-                radius: 1.10,
-                colors: <Color>[
-                  tertiaryGlow.withValues(alpha: tertiaryAlpha),
+                  warmShift.withValues(alpha: secondaryAlpha),
                   Colors.transparent,
                 ],
                 stops: const <double>[0.0, 1.0],
-              ),
-            ),
-          ),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: <Color>[
-                  baseColor.withValues(alpha: isDark ? 0.14 : 0.10),
-                  baseColor.withValues(alpha: isDark ? 0.36 : 0.18),
-                ],
               ),
             ),
           ),
@@ -157,14 +122,10 @@ class _WallpaperBackground extends StatelessWidget {
   const _WallpaperBackground({
     required this.isDark,
     required this.wallpaperPath,
-    required this.accentColor,
-    required this.secondaryColor,
   });
 
   final bool isDark;
   final String? wallpaperPath;
-  final Color accentColor;
-  final Color secondaryColor;
 
   @override
   Widget build(BuildContext context) {
@@ -173,11 +134,7 @@ class _WallpaperBackground extends StatelessWidget {
         path != null && path.isNotEmpty && File(path).existsSync();
 
     if (!hasValidFile) {
-      return _FallbackAuroraMesh(
-        isDark: isDark,
-        accentColor: accentColor,
-        secondaryColor: secondaryColor,
-      );
+      return _EditorialPaperFallback(isDark: isDark);
     }
 
     return Stack(
@@ -188,11 +145,7 @@ class _WallpaperBackground extends StatelessWidget {
           fit: BoxFit.cover,
           filterQuality: FilterQuality.medium,
           gaplessPlayback: true,
-          errorBuilder: (_, _, _) => _FallbackAuroraMesh(
-            isDark: isDark,
-            accentColor: accentColor,
-            secondaryColor: secondaryColor,
-          ),
+          errorBuilder: (_, _, _) => _EditorialPaperFallback(isDark: isDark),
         ),
         DecoratedBox(
           decoration: BoxDecoration(
@@ -201,12 +154,12 @@ class _WallpaperBackground extends StatelessWidget {
               end: Alignment.bottomCenter,
               colors: isDark
                   ? <Color>[
-                      Colors.black.withValues(alpha: 0.34),
-                      Colors.black.withValues(alpha: 0.50),
+                      Colors.black.withValues(alpha: 0.40),
+                      Colors.black.withValues(alpha: 0.54),
                     ]
                   : <Color>[
-                      Colors.white.withValues(alpha: 0.28),
-                      Colors.white.withValues(alpha: 0.44),
+                      Colors.white.withValues(alpha: 0.42),
+                      Colors.white.withValues(alpha: 0.56),
                     ],
             ),
           ),
@@ -216,67 +169,30 @@ class _WallpaperBackground extends StatelessWidget {
   }
 }
 
-class _FallbackAuroraMesh extends StatelessWidget {
-  const _FallbackAuroraMesh({
+class _EditorialPaperFallback extends StatelessWidget {
+  const _EditorialPaperFallback({
     required this.isDark,
-    required this.accentColor,
-    required this.secondaryColor,
   });
 
   final bool isDark;
-  final Color accentColor;
-  final Color secondaryColor;
 
   @override
   Widget build(BuildContext context) {
-    final baseColors = isDark
-        ? const <Color>[
-            Color(0xFF0A0E17),
-            Color(0xFF10192B),
-            Color(0xFF0B111C),
-          ]
-        : const <Color>[
-            Color(0xFFEAF2FC),
-            Color(0xFFF3F6FD),
-            Color(0xFFE8EEF9),
-          ];
-
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: baseColors,
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: isDark
+              ? const <Color>[
+                  Color(0xFF0E0E10),
+                  Color(0xFF151518),
+                ]
+              : const <Color>[
+                  Color(0xFFFFFFFF),
+                  Color(0xFFF5F5F7),
+                ],
         ),
-      ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: <Widget>[
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: const Alignment(-0.7, -0.65),
-                radius: 1.0,
-                colors: <Color>[
-                  accentColor.withValues(alpha: isDark ? 0.24 : 0.20),
-                  Colors.transparent,
-                ],
-              ),
-            ),
-          ),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: const Alignment(0.75, 0.55),
-                radius: 1.05,
-                colors: <Color>[
-                  secondaryColor.withValues(alpha: isDark ? 0.22 : 0.18),
-                  Colors.transparent,
-                ],
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

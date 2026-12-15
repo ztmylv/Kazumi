@@ -18,12 +18,14 @@ class CustomStorage extends ChangeNotifier {
   static final CustomStorage instance = CustomStorage._();
 
   static const String boxName = 'custom_ui_box';
+  static const int currentThemeSchemaVersion = 2;
 
-  static const int defaultDarkSolidColor = 0xFF0B0D12;
-  static const int defaultLightSolidColor = 0xFFF3F6FB;
-  static const Color defaultAmbientSeedColor = Color(0xFF38BDF8);
+  static const int defaultLightSolidColor = 0xFFFFFFFF;
+  static const int defaultDarkSolidColor = 0xFF0E0E10;
+  static const Color defaultAmbientSeedColor = Color(0xFFE5484D);
   static const List<int> allowedUpdateIntervals = <int>[15, 30, 60];
 
+  static const String _keyThemeSchemaVersion = 'theme_schema_version';
   static const String _keyCustomUiEnabled = 'custom_ui_enabled';
   static const String _keyIsDarkMode = 'is_dark_mode';
   static const String _keyBgMode = 'bg_mode';
@@ -37,9 +39,9 @@ class CustomStorage extends ChangeNotifier {
   bool _initialized = false;
 
   bool _customUiEnabled = true;
-  bool _isDarkMode = true;
+  bool _isDarkMode = false;
   CustomBgMode _bgMode = CustomBgMode.solid;
-  int _solidColorValue = defaultDarkSolidColor;
+  int _solidColorValue = defaultLightSolidColor;
   String? _wallpaperPath;
   int _updateCheckIntervalMinutes = 30;
   bool _windowsToastEnabled = true;
@@ -70,7 +72,8 @@ class CustomStorage extends ChangeNotifier {
     return null;
   }
 
-  /// Opens `custom_ui_box` and hydrates all persisted settings into memory.
+  /// Opens `custom_ui_box`, upgrades legacy schema v1 users to Pure White
+  /// Porcelain & Ink defaults, and hydrates all persisted settings.
   Future<void> init() async {
     if (_initialized && _resolveBox() != null) {
       return;
@@ -86,22 +89,36 @@ class CustomStorage extends ChangeNotifier {
       _customUiEnabled = rawCustomEnabled;
     }
 
-    final rawDarkMode = _box?.get(_keyIsDarkMode);
-    if (rawDarkMode is bool) {
-      _isDarkMode = rawDarkMode;
-    }
+    final rawSchemaVersion = _box?.get(_keyThemeSchemaVersion);
+    final needsSchemaV2Migration =
+        rawSchemaVersion is! int || rawSchemaVersion < currentThemeSchemaVersion;
 
-    final rawBgMode = _box?.get(_keyBgMode);
-    if (rawBgMode is String) {
-      _bgMode = CustomBgMode.values.firstWhere(
-        (mode) => mode.name == rawBgMode,
-        orElse: () => CustomBgMode.solid,
-      );
-    }
+    if (needsSchemaV2Migration) {
+      _isDarkMode = false;
+      _solidColorValue = defaultLightSolidColor;
+      _bgMode = CustomBgMode.solid;
+      await _box?.put(_keyIsDarkMode, _isDarkMode);
+      await _box?.put(_keySolidColorValue, _solidColorValue);
+      await _box?.put(_keyBgMode, _bgMode.name);
+      await _box?.put(_keyThemeSchemaVersion, currentThemeSchemaVersion);
+    } else {
+      final rawDarkMode = _box?.get(_keyIsDarkMode);
+      if (rawDarkMode is bool) {
+        _isDarkMode = rawDarkMode;
+      }
 
-    final rawSolidColor = _box?.get(_keySolidColorValue);
-    if (rawSolidColor is int) {
-      _solidColorValue = rawSolidColor;
+      final rawBgMode = _box?.get(_keyBgMode);
+      if (rawBgMode is String) {
+        _bgMode = CustomBgMode.values.firstWhere(
+          (mode) => mode.name == rawBgMode,
+          orElse: () => CustomBgMode.solid,
+        );
+      }
+
+      final rawSolidColor = _box?.get(_keySolidColorValue);
+      if (rawSolidColor is int) {
+        _solidColorValue = rawSolidColor;
+      }
     }
 
     final rawWallpaper = _box?.get(_keyWallpaperPath);
@@ -181,7 +198,7 @@ class CustomStorage extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Updates the in-memory reactive ambient accent color (e.g. from anime cover).
+  /// Updates the in-memory reactive ambient accent color.
   void setAmbientSeedColor(Color? color) {
     final next = color ?? defaultAmbientSeedColor;
     if (_ambientSeedColor == next) return;

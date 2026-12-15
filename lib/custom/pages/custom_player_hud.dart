@@ -9,6 +9,7 @@ import 'package:kazumi/bean/widget/embedded_native_control_area.dart';
 import 'package:kazumi/bean/widget/kazumi_menu.dart';
 import 'package:kazumi/bean/widget/play_pause_icon.dart';
 import 'package:kazumi/custom/features/watch_record/watch_record_service.dart';
+import 'package:kazumi/custom/motion/liquid_motion.dart';
 import 'package:kazumi/custom/storage/custom_storage.dart';
 import 'package:kazumi/custom/theme/liquid_glass_theme.dart';
 import 'package:kazumi/custom/widgets/dawn_widgets.dart';
@@ -26,9 +27,8 @@ import 'package:kazumi/services/player/timed_shutdown_service.dart';
 import 'package:kazumi/utils/constants.dart';
 import 'package:kazumi/utils/device.dart';
 
-/// Liquid Glass player HUD overlay accepting the exact same contract as
-/// Kazumi's upstream `PlayerItemPanel` so media_kit, danmaku, shortcuts,
-/// gestures, PiP, screenshots, and WebView sniffing remain 100% intact.
+/// Crystal-clear dark-over-video Liquid Glass player HUD accepting the exact
+/// same 24-param contract as Kazumi's upstream `PlayerItemPanel`.
 class CustomPlayerHud extends StatefulWidget {
   const CustomPlayerHud({
     super.key,
@@ -92,33 +92,17 @@ class CustomPlayerHud extends StatefulWidget {
 class _CustomPlayerHudState extends State<CustomPlayerHud> {
   static final LiquidGlassTokens _hudTokens = LiquidGlassTokens.resolve(
     isDarkMode: true,
-    solidColorValue: CustomStorage.defaultDarkSolidColor,
+    solidColorValue: 0xFF0E0E10,
     bgMode: CustomBgMode.wallpaper,
   );
 
-  late final Animation<Offset> _topOffsetAnimation;
-  late final Animation<Offset> _bottomOffsetAnimation;
-  late final Animation<double> _fadeAnimation;
+  static const Color _hudTint = Color(0x9E141418);
+  static const Color _hudVermilion = Color(0xFFE5484D);
 
   bool _isDraggingProgress = false;
 
   PlayerController get playerController => widget.playerController;
   VideoPageController get videoPageController => widget.videoPageController;
-
-  @override
-  void initState() {
-    super.initState();
-    final curved = widget.panelVisibilityController.drive(
-      CurveTween(curve: Curves.easeOutCubic),
-    );
-    _fadeAnimation = curved;
-    _topOffsetAnimation = curved.drive(
-      Tween<Offset>(begin: const Offset(0, -1.1), end: Offset.zero),
-    );
-    _bottomOffsetAnimation = curved.drive(
-      Tween<Offset>(begin: const Offset(0, 1.1), end: Offset.zero),
-    );
-  }
 
   @override
   void dispose() {
@@ -197,6 +181,10 @@ class _CustomPlayerHudState extends State<CustomPlayerHud> {
 
   @override
   Widget build(BuildContext context) {
+    final animDuration = widget.disableAnimations
+        ? Duration.zero
+        : const Duration(milliseconds: 240);
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact =
@@ -258,7 +246,7 @@ class _CustomPlayerHudState extends State<CustomPlayerHud> {
               ),
             ),
 
-            // Center Liquid Glass orbit loader while loading or buffering.
+            // Center crystal-clear orbit loader while loading or buffering.
             IgnorePointer(
               child: Observer(
                 builder: (context) {
@@ -269,7 +257,8 @@ class _CustomPlayerHudState extends State<CustomPlayerHud> {
                   }
                   return LiquidGlassSurface(
                     strong: true,
-                    blur: 20,
+                    blur: 18,
+                    tintColor: _hudTint,
                     tokens: _hudTokens,
                     borderRadius: const BorderRadius.all(Radius.circular(18)),
                     padding: const EdgeInsets.symmetric(
@@ -279,17 +268,17 @@ class _CustomPlayerHudState extends State<CustomPlayerHud> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        DawnOrbitLoader(
-                          size: 30,
-                          color: _hudTokens.accentPrimary,
+                        const DawnOrbitLoader(
+                          size: 28,
+                          color: Colors.white,
                         ),
                         const SizedBox(width: 12),
                         Text(
                           playerController.playback.loading
-                              ? '正在加载视频...'
-                              : '正在缓冲...',
-                          style: TextStyle(
-                            color: _hudTokens.textPrimary,
+                              ? '正在加载视频…'
+                              : '正在缓冲…',
+                          style: const TextStyle(
+                            color: Colors.white,
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
                           ),
@@ -307,40 +296,40 @@ class _CustomPlayerHudState extends State<CustomPlayerHud> {
               child: Observer(
                 builder: (context) {
                   final locked = playerController.panel.lockPanel;
-                  final showWhenUnlocked =
-                      !isDesktop() && playerController.panel.showVideoController;
-                  if (!locked && !showWhenUnlocked) {
-                    return const SizedBox.shrink();
-                  }
-                  final visible = widget.disableAnimations
-                      ? playerController.panel.showVideoController
-                      : true;
-                  return Visibility(
-                    visible: visible,
-                    child: FadeTransition(
-                      opacity: _fadeAnimation,
+                  final showControls =
+                      playerController.panel.showVideoController;
+                  final showWhenUnlocked = !isDesktop() && showControls;
+                  final visible = locked ? showControls : showWhenUnlocked;
+                  return IgnorePointer(
+                    ignoring: !visible,
+                    child: AnimatedOpacity(
+                      opacity: visible ? 1.0 : 0.0,
+                      duration: animDuration,
+                      curve: Curves.easeOutCubic,
                       child: PlayerPanelHoldMouseRegion(
                         acquirePlayerPanelHold: widget.acquirePlayerPanelHold,
                         cursor: SystemMouseCursors.basic,
-                        child: LiquidGlassSurface(
-                          tokens: _hudTokens,
-                          borderRadius:
-                              const BorderRadius.all(Radius.circular(999)),
-                          padding: const EdgeInsets.all(4),
-                          child: IconButton(
-                            icon: Icon(
-                              locked
-                                  ? Icons.lock_rounded
-                                  : Icons.lock_open_rounded,
-                              color: locked
-                                  ? _hudTokens.accentPrimary
-                                  : Colors.white,
-                              size: 20,
+                        child: LiquidDroplet(
+                          onTap: () {
+                            playerController.panel.lockPanel = !locked;
+                          },
+                          child: Tooltip(
+                            message: locked ? '解锁面板' : '锁定面板',
+                            child: LiquidGlassSurface(
+                              blur: 18,
+                              tintColor: _hudTint,
+                              tokens: _hudTokens,
+                              borderRadius:
+                                  const BorderRadius.all(Radius.circular(999)),
+                              padding: const EdgeInsets.all(10),
+                              child: Icon(
+                                locked
+                                    ? Icons.lock_rounded
+                                    : Icons.lock_open_rounded,
+                                color: locked ? _hudVermilion : Colors.white,
+                                size: 20,
+                              ),
                             ),
-                            tooltip: locked ? '解锁面板' : '锁定面板',
-                            onPressed: () {
-                              playerController.panel.lockPanel = !locked;
-                            },
                           ),
                         ),
                       ),
@@ -350,57 +339,55 @@ class _CustomPlayerHudState extends State<CustomPlayerHud> {
               ),
             ),
 
-            // Top floating Liquid Glass bar.
+            // Top floating crystal Liquid Glass bar.
             Positioned(
               top: 0,
               left: 0,
               right: 0,
               child: Observer(
                 builder: (context) {
-                  final visible = !playerController.panel.lockPanel &&
-                      (widget.disableAnimations
-                          ? playerController.panel.showVideoController
-                          : true);
-                  final bar = _buildTopBar(compact);
-                  return Visibility(
-                    visible: visible,
-                    child: widget.disableAnimations
-                        ? bar
-                        : SlideTransition(
-                            position: _topOffsetAnimation,
-                            child: FadeTransition(
-                              opacity: _fadeAnimation,
-                              child: bar,
-                            ),
-                          ),
+                  final show = !playerController.panel.lockPanel &&
+                      playerController.panel.showVideoController;
+                  return IgnorePointer(
+                    ignoring: !show,
+                    child: AnimatedSlide(
+                      offset: show ? Offset.zero : const Offset(0, -0.35),
+                      duration: animDuration,
+                      curve: const Cubic(0.22, 1.0, 0.36, 1.0),
+                      child: AnimatedOpacity(
+                        opacity: show ? 1.0 : 0.0,
+                        duration: animDuration,
+                        curve: Curves.easeOutCubic,
+                        child: _buildTopBar(compact),
+                      ),
+                    ),
                   );
                 },
               ),
             ),
 
-            // Bottom floating Liquid Glass control capsule.
+            // Bottom floating crystal Liquid Glass control capsule.
             Positioned(
               bottom: 0,
               left: 0,
               right: 0,
               child: Observer(
                 builder: (context) {
-                  final visible = !playerController.panel.lockPanel &&
-                      (widget.disableAnimations
-                          ? playerController.panel.showVideoController
-                          : true);
-                  final capsule = _buildBottomCapsule(compact);
-                  return Visibility(
-                    visible: visible,
-                    child: widget.disableAnimations
-                        ? capsule
-                        : SlideTransition(
-                            position: _bottomOffsetAnimation,
-                            child: FadeTransition(
-                              opacity: _fadeAnimation,
-                              child: capsule,
-                            ),
-                          ),
+                  final show = !playerController.panel.lockPanel &&
+                      playerController.panel.showVideoController;
+                  return IgnorePointer(
+                    ignoring: !show,
+                    child: AnimatedSlide(
+                      offset: show ? Offset.zero : const Offset(0, 0.35),
+                      duration: animDuration,
+                      curve: const Cubic(0.22, 1.0, 0.36, 1.0),
+                      child: AnimatedOpacity(
+                        opacity: show ? 1.0 : 0.0,
+                        duration: animDuration,
+                        curve: Curves.easeOutCubic,
+                        child: _buildBottomCapsule(compact),
+                      ),
+                    ),
                   );
                 },
               ),
@@ -433,20 +420,21 @@ class _CustomPlayerHudState extends State<CustomPlayerHud> {
             cursor: cursor,
             child: LiquidGlassSurface(
               tokens: _hudTokens,
-              blur: 24,
+              tintColor: _hudTint,
+              blur: 20,
               borderRadius: const BorderRadius.all(Radius.circular(18)),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               child: Row(
                 children: [
-                  LiquidSpringPress(
+                  LiquidDroplet(
                     onTap: widget.onBackPressed,
-                    child: Tooltip(
+                    child: const Tooltip(
                       message: '返回',
                       child: Padding(
-                        padding: const EdgeInsets.all(6),
+                        padding: EdgeInsets.all(6),
                         child: Icon(
                           Icons.arrow_back_rounded,
-                          color: _hudTokens.textPrimary,
+                          color: Colors.white,
                           size: 20,
                         ),
                       ),
@@ -463,7 +451,7 @@ class _CustomPlayerHudState extends State<CustomPlayerHud> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                color: _hudTokens.textPrimary,
+                                color: Colors.white,
                                 fontSize: compact ? 13 : 14.5,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -471,17 +459,17 @@ class _CustomPlayerHudState extends State<CustomPlayerHud> {
                           ),
                           if (!compact) ...[
                             const SizedBox(width: 10),
-                            _GlassPillBadge(
+                            _HudPillBadge(
                               label: _resolveRuleLabel(),
-                              color: _hudTokens.accentSecondary,
+                              color: Colors.white,
                             ),
                             if (superResActive) ...[
                               const SizedBox(width: 6),
-                              GestureDetector(
+                              LiquidDroplet(
                                 onTap: widget.showSuperResolutionDialog,
-                                child: _GlassPillBadge(
+                                child: const _HudPillBadge(
                                   label: 'Anime4K',
-                                  color: _hudTokens.accentPrimary,
+                                  color: _hudVermilion,
                                 ),
                               ),
                             ],
@@ -579,13 +567,14 @@ class _CustomPlayerHudState extends State<CustomPlayerHud> {
           cursor: cursor,
           child: LiquidGlassSurface(
             tokens: _hudTokens,
-            blur: 26,
+            tintColor: _hudTint,
+            blur: 20,
             borderRadius: const BorderRadius.all(Radius.circular(22)),
             padding: const EdgeInsets.fromLTRB(16, 8, 14, 10),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // DawnTiltSlider progress bar.
+                // DawnTiltSlider with crisp Vermilion accent over monochrome track.
                 Observer(
                   builder: (context) {
                     final total = playerController.playback.duration;
@@ -604,7 +593,7 @@ class _CustomPlayerHudState extends State<CustomPlayerHud> {
                       min: 0.0,
                       max: maxSec,
                       height: 30,
-                      activeColor: _hudTokens.accentPrimary,
+                      activeColor: _hudVermilion,
                       labelBuilder: (sec) => formatDuration(
                         Duration(milliseconds: (sec * 1000).round()),
                       ),
@@ -639,7 +628,7 @@ class _CustomPlayerHudState extends State<CustomPlayerHud> {
                 Row(
                   children: [
                     Observer(
-                      builder: (context) => LiquidSpringPress(
+                      builder: (context) => LiquidDroplet(
                         onTap: () => unawaited(playerController.playOrPause()),
                         child: Tooltip(
                           message:
@@ -654,19 +643,26 @@ class _CustomPlayerHudState extends State<CustomPlayerHud> {
                         ),
                       ),
                     ),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      color: Colors.white,
-                      tooltip: '下一集',
-                      icon: const Icon(Icons.skip_next_rounded, size: 22),
-                      onPressed: widget.onNextEpisode,
+                    LiquidDroplet(
+                      onTap: widget.onNextEpisode,
+                      child: const Tooltip(
+                        message: '下一集',
+                        child: Padding(
+                          padding: EdgeInsets.all(6),
+                          child: Icon(
+                            Icons.skip_next_rounded,
+                            color: Colors.white,
+                            size: 22,
+                          ),
+                        ),
+                      ),
                     ),
                     const SizedBox(width: 6),
                     Observer(
                       builder: (context) => Text(
                         '${formatDuration(playerController.playback.currentPosition)} / ${formatDuration(playerController.playback.duration)}',
                         style: TextStyle(
-                          color: _hudTokens.textPrimary,
+                          color: Colors.white,
                           fontSize: compact ? 12 : 13,
                           fontWeight: FontWeight.w500,
                           fontFeatures: const [FontFeature.tabularFigures()],
@@ -681,41 +677,45 @@ class _CustomPlayerHudState extends State<CustomPlayerHud> {
                       const SizedBox(width: 6),
                       _buildSpeedButton(),
                       const SizedBox(width: 4),
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          foregroundColor: _hudTokens.textPrimary,
+                      LiquidDroplet(
+                        onTap: widget.showSuperResolutionDialog,
+                        child: Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 10,
                             vertical: 6,
                           ),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        onPressed: widget.showSuperResolutionDialog,
-                        child: Text(
-                          playerController.playback.superResolutionMode ==
-                                  SuperResolutionMode.off
-                              ? '超分'
-                              : '超分·开',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: playerController
-                                        .playback.superResolutionMode ==
+                          child: Text(
+                            playerController.playback.superResolutionMode ==
                                     SuperResolutionMode.off
-                                ? _hudTokens.textSecondary
-                                : _hudTokens.accentPrimary,
+                                ? '超分'
+                                : '超分·开',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: playerController
+                                          .playback.superResolutionMode ==
+                                      SuperResolutionMode.off
+                                  ? Colors.white.withValues(alpha: 0.72)
+                                  : _hudVermilion,
+                            ),
                           ),
                         ),
                       ),
                     ],
                     if (widget.onToggleSidePanel != null)
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        color: Colors.white,
-                        tooltip: '选集与评论',
-                        icon: const Icon(Icons.menu_open_rounded, size: 20),
-                        onPressed: widget.onToggleSidePanel,
+                      LiquidDroplet(
+                        onTap: widget.onToggleSidePanel,
+                        child: const Tooltip(
+                          message: '选集与评论',
+                          child: Padding(
+                            padding: EdgeInsets.all(6),
+                            child: Icon(
+                              Icons.menu_open_rounded,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                          ),
+                        ),
                       ),
                     _buildFullscreenButton(),
                   ],
@@ -733,7 +733,7 @@ class _CustomPlayerHudState extends State<CustomPlayerHud> {
       builder: (context) {
         final on = playerController.danmaku.danmakuOn;
         final loading = playerController.danmaku.danmakuLoading;
-        return LiquidSpringPress(
+        return LiquidDroplet(
           enabled: !loading,
           onTap: widget.handleDanmaku,
           child: Container(
@@ -741,11 +741,11 @@ class _CustomPlayerHudState extends State<CustomPlayerHud> {
             decoration: BoxDecoration(
               borderRadius: const BorderRadius.all(Radius.circular(999)),
               color: on
-                  ? _hudTokens.accentPrimary.withValues(alpha: 0.20)
-                  : Colors.white.withValues(alpha: 0.08),
+                  ? Colors.white.withValues(alpha: 0.18)
+                  : Colors.white.withValues(alpha: 0.06),
               border: Border.all(
                 color: on
-                    ? _hudTokens.accentPrimary.withValues(alpha: 0.55)
+                    ? Colors.white.withValues(alpha: 0.42)
                     : Colors.white.withValues(alpha: 0.14),
                 width: 1,
               ),
@@ -754,25 +754,29 @@ class _CustomPlayerHudState extends State<CustomPlayerHud> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (loading)
-                  SizedBox(
+                  const SizedBox(
                     width: 14,
                     height: 14,
                     child: CircularProgressIndicator(
                       strokeWidth: 1.8,
-                      color: _hudTokens.accentPrimary,
+                      color: Colors.white,
                     ),
                   )
                 else
                   Icon(
                     on ? Icons.subtitles_rounded : Icons.subtitles_off_rounded,
                     size: 15,
-                    color: on ? _hudTokens.accentPrimary : _hudTokens.textSecondary,
+                    color: on
+                        ? Colors.white
+                        : Colors.white.withValues(alpha: 0.65),
                   ),
                 const SizedBox(width: 5),
                 Text(
                   loading ? '加载中' : (on ? '弹幕 开' : '弹幕 关'),
                   style: TextStyle(
-                    color: on ? _hudTokens.accentPrimary : _hudTokens.textSecondary,
+                    color: on
+                        ? Colors.white
+                        : Colors.white.withValues(alpha: 0.65),
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
@@ -816,8 +820,8 @@ class _CustomPlayerHudState extends State<CustomPlayerHud> {
                       const RoundSliderThumbShape(enabledThumbRadius: 5.5),
                   overlayShape:
                       const RoundSliderOverlayShape(overlayRadius: 11),
-                  activeTrackColor: _hudTokens.accentPrimary,
-                  inactiveTrackColor: Colors.white.withValues(alpha: 0.20),
+                  activeTrackColor: Colors.white,
+                  inactiveTrackColor: Colors.white.withValues(alpha: 0.22),
                   thumbColor: Colors.white,
                 ),
                 child: Slider(
@@ -846,8 +850,8 @@ class _CustomPlayerHudState extends State<CustomPlayerHud> {
             speed == 1.0 ? '倍速' : '${speed}x',
             style: TextStyle(
               color: speed == 1.0
-                  ? _hudTokens.textSecondary
-                  : _hudTokens.accentPrimary,
+                  ? Colors.white.withValues(alpha: 0.78)
+                  : _hudVermilion,
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
             ),
@@ -897,15 +901,21 @@ class _CustomPlayerHudState extends State<CustomPlayerHud> {
           return const SizedBox.shrink();
         }
         final isFull = videoPageController.isFullscreen;
-        return IconButton(
-          visualDensity: VisualDensity.compact,
-          color: Colors.white,
-          icon: Icon(
-            isFull ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
-            size: 21,
+        return LiquidDroplet(
+          onTap: widget.handleFullscreen,
+          child: Tooltip(
+            message: isFull ? '退出全屏' : '全屏',
+            child: Padding(
+              padding: const EdgeInsets.all(6),
+              child: Icon(
+                isFull
+                    ? Icons.fullscreen_exit_rounded
+                    : Icons.fullscreen_rounded,
+                color: Colors.white,
+                size: 21,
+              ),
+            ),
           ),
-          tooltip: isFull ? '退出全屏' : '全屏',
-          onPressed: widget.handleFullscreen,
         );
       },
     );
@@ -1037,8 +1047,8 @@ class _CustomPlayerHudState extends State<CustomPlayerHud> {
   }
 }
 
-class _GlassPillBadge extends StatelessWidget {
-  const _GlassPillBadge({
+class _HudPillBadge extends StatelessWidget {
+  const _HudPillBadge({
     required this.label,
     required this.color,
   });
@@ -1054,7 +1064,7 @@ class _GlassPillBadge extends StatelessWidget {
         borderRadius: const BorderRadius.all(Radius.circular(999)),
         color: color.withValues(alpha: 0.16),
         border: Border.all(
-          color: color.withValues(alpha: 0.45),
+          color: color.withValues(alpha: 0.36),
           width: 1,
         ),
       ),

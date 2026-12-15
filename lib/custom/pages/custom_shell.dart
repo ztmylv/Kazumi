@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 import 'package:kazumi/custom/features/update_notifier/anime_update_service.dart';
+import 'package:kazumi/custom/motion/liquid_motion.dart';
 import 'package:kazumi/custom/pages/custom_collect_page.dart';
 import 'package:kazumi/custom/pages/custom_popular_page.dart';
 import 'package:kazumi/custom/pages/custom_timeline_page.dart';
@@ -65,8 +66,8 @@ Future<void> resumeHistoryWithFeedback(
   }
 }
 
-/// Top-level Liquid Glass desktop shell replacing Kazumi's classic ScaffoldMenu
-/// when `CustomStorage.instance.customUiEnabled` is true.
+/// Top-level Porcelain & Ink + Crystal Liquid Glass desktop shell replacing
+/// Kazumi's classic ScaffoldMenu when `CustomStorage.instance.customUiEnabled` is true.
 class CustomShell extends StatefulWidget {
   const CustomShell({
     super.key,
@@ -80,6 +81,13 @@ class CustomShell extends StatefulWidget {
 }
 
 class _CustomShellState extends State<CustomShell> {
+  static const List<String> _tabOrder = <String>[
+    'popular',
+    'timeline',
+    'collect',
+    'my',
+  ];
+
   late final CollectController _collectController;
   late final HistoryController _historyController;
   late final PluginsController _pluginsController;
@@ -87,12 +95,17 @@ class _CustomShellState extends State<CustomShell> {
   int _lastIntervalMinutes = CustomStorage.instance.updateCheckIntervalMinutes;
   Timer? _initialCheckTimer;
 
+  int _previousTabIndex = 0;
+  int _tabSlideDirection = 1;
+  double _scrollElevation = 0.0;
+
   @override
   void initState() {
     super.initState();
     _collectController = inject<CollectController>();
     _historyController = inject<HistoryController>();
     _pluginsController = inject<PluginsController>();
+    _previousTabIndex = _tabIndexOf(_activeTabId);
 
     if (_collectController.collectibles.isEmpty) {
       _collectController.loadCollectibles();
@@ -123,6 +136,21 @@ class _CustomShellState extends State<CustomShell> {
         ),
       );
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant CustomShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.location != widget.location) {
+      final nextIndex = _tabIndexOf(_activeTabId);
+      if (nextIndex != _previousTabIndex) {
+        _tabSlideDirection = nextIndex >= _previousTabIndex ? 1 : -1;
+        _previousTabIndex = nextIndex;
+      }
+      if (_scrollElevation != 0.0) {
+        _scrollElevation = 0.0;
+      }
+    }
   }
 
   @override
@@ -212,6 +240,19 @@ class _CustomShellState extends State<CustomShell> {
     );
   }
 
+  bool _handleScrollNotification(ScrollNotification notification) {
+    if (notification.metrics.axis != Axis.vertical || notification.depth != 0) {
+      return false;
+    }
+    final next = (notification.metrics.pixels / 72.0).clamp(0.0, 1.0).toDouble();
+    if ((next - _scrollElevation).abs() >= 0.02 ||
+        (next == 0.0 && _scrollElevation != 0.0) ||
+        (next == 1.0 && _scrollElevation != 1.0)) {
+      setState(() => _scrollElevation = next);
+    }
+    return false;
+  }
+
   String get _activeTabId {
     final loc = widget.location;
     if (loc.contains('/timeline')) return 'timeline';
@@ -220,8 +261,13 @@ class _CustomShellState extends State<CustomShell> {
     return 'popular';
   }
 
-  Widget _buildActiveTabBody() {
-    return switch (_activeTabId) {
+  int _tabIndexOf(String id) {
+    final idx = _tabOrder.indexOf(id);
+    return idx >= 0 ? idx : 0;
+  }
+
+  Widget _buildActiveTabBody(String activeId) {
+    return switch (activeId) {
       'timeline' => CustomTimelinePage(
           onResumeHistory: (history) =>
               resumeHistoryWithFeedback(context, history),
@@ -260,18 +306,46 @@ class _CustomShellState extends State<CustomShell> {
             fit: StackFit.expand,
             children: <Widget>[
               Positioned.fill(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 220),
-                  switchInCurve: Curves.easeOutCubic,
-                  switchOutCurve: Curves.easeInCubic,
-                  child: KeyedSubtree(
-                    key: ValueKey<String>(activeId),
-                    child: _buildActiveTabBody(),
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: _handleScrollNotification,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 320),
+                    reverseDuration: const Duration(milliseconds: 220),
+                    switchInCurve: const Cubic(0.22, 1.0, 0.36, 1.0),
+                    switchOutCurve: Curves.easeInCubic,
+                    layoutBuilder: (currentChild, previousChildren) {
+                      return Stack(
+                        fit: StackFit.expand,
+                        children: <Widget>[
+                          ...previousChildren,
+                          if (currentChild != null) currentChild,
+                        ],
+                      );
+                    },
+                    transitionBuilder: (child, animation) {
+                      final isIncoming =
+                          child.key == ValueKey<String>(activeId);
+                      final offsetX = isIncoming
+                          ? 0.045 * _tabSlideDirection
+                          : -0.03 * _tabSlideDirection;
+                      final slide = Tween<Offset>(
+                        begin: Offset(offsetX, 0),
+                        end: Offset.zero,
+                      ).animate(animation);
+                      return FadeTransition(
+                        opacity: animation,
+                        child: SlideTransition(position: slide, child: child),
+                      );
+                    },
+                    child: KeyedSubtree(
+                      key: ValueKey<String>(activeId),
+                      child: _buildActiveTabBody(activeId),
+                    ),
                   ),
                 ),
               ),
               Positioned(
-                top: 6,
+                top: 8,
                 left: 0,
                 right: 0,
                 child: SafeArea(
@@ -281,27 +355,28 @@ class _CustomShellState extends State<CustomShell> {
                     builder: (context, _) {
                       final unread = AnimeUpdateService.instance.unreadCount;
                       return LiquidPillNavBar(
+                        scrollElevation: _scrollElevation,
                         items: <LiquidNavItem>[
                           const LiquidNavItem(
                             id: 'popular',
                             label: '推荐',
-                            icon: Icons.explore_rounded,
+                            icon: Icons.explore_outlined,
                           ),
                           const LiquidNavItem(
                             id: 'timeline',
                             label: '新番',
-                            icon: Icons.calendar_today_rounded,
+                            icon: Icons.calendar_today_outlined,
                           ),
                           LiquidNavItem(
                             id: 'collect',
                             label: '追番',
-                            icon: Icons.favorite_rounded,
+                            icon: Icons.bookmark_border_rounded,
                             badgeCount: unread,
                           ),
                           const LiquidNavItem(
                             id: 'my',
                             label: '我的',
-                            icon: Icons.space_dashboard_rounded,
+                            icon: Icons.grid_view_rounded,
                           ),
                         ],
                         activeId: activeId,
@@ -328,6 +403,8 @@ class _CustomShellState extends State<CustomShell> {
   }
 }
 
+/// Editorial pure-white architectural hub for "我的" (zero LiquidGlassSurface
+/// smear on bento tiles).
 class _CustomMyHubView extends StatelessWidget {
   const _CustomMyHubView({
     required this.collectController,
@@ -346,9 +423,10 @@ class _CustomMyHubView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = LiquidGlassTokens.current();
+    final onPrimary = tokens.isDark ? const Color(0xFF111113) : Colors.white;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(24, 92, 24, 36),
+      padding: const EdgeInsets.fromLTRB(28, 96, 28, 44),
       children: <Widget>[
         Center(
           child: ConstrainedBox(
@@ -356,118 +434,109 @@ class _CustomMyHubView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                LiquidGlassSurface(
-                  borderRadius: const BorderRadius.all(Radius.circular(24)),
-                  padding: const EdgeInsets.all(22),
-                  tokens: tokens,
-                  child: Observer(
-                    builder: (_) {
-                      return Row(
-                        children: <Widget>[
-                          Container(
-                            width: 52,
-                            height: 52,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(16),
-                              gradient: LinearGradient(
-                                colors: <Color>[
-                                  tokens.accentPrimary.withValues(alpha: 0.30),
-                                  tokens.accentSecondary
-                                      .withValues(alpha: 0.24),
+                // Top architectural overview banner.
+                StaggeredReveal(
+                  index: 0,
+                  child: EditorialCard(
+                    borderRadius: const BorderRadius.all(Radius.circular(22)),
+                    padding: const EdgeInsets.all(24),
+                    hoverLift: false,
+                    child: Observer(
+                      builder: (_) {
+                        return Row(
+                          children: <Widget>[
+                            Container(
+                              width: 52,
+                              height: 52,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(15),
+                                color: tokens.accentPrimary,
+                              ),
+                              child: Icon(
+                                Icons.play_arrow_rounded,
+                                size: 28,
+                                color: onPrimary,
+                              ),
+                            ),
+                            const SizedBox(width: 18),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  Text(
+                                    'Kazumi Studio',
+                                    style: TextStyle(
+                                      color: tokens.textPrimary,
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: -0.4,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    '追番 ${collectController.collectibles.length} 部  ·  历史 ${historyController.histories.length} 条  ·  规则源 ${pluginsController.pluginList.length} 个',
+                                    style: TextStyle(
+                                      color: tokens.textSecondary,
+                                      fontSize: 13,
+                                    ),
+                                  ),
                                 ],
                               ),
-                              border: Border.all(
-                                color: tokens.accentPrimary
-                                    .withValues(alpha: 0.45),
-                              ),
                             ),
-                            child: Icon(
-                              Icons.auto_awesome_rounded,
-                              size: 26,
-                              color: tokens.accentPrimary,
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: <Widget>[
-                                Text(
-                                  'Kazumi Liquid Glass',
-                                  style: TextStyle(
-                                    color: tokens.textPrimary,
-                                    fontSize: 19,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  '已追番 ${collectController.collectibles.length} 部 · 历史记录 ${historyController.histories.length} 条 · 规则源 ${pluginsController.pluginList.length} 个',
-                                  style: TextStyle(
-                                    color: tokens.textSecondary,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          LiquidSpringPress(
-                            onTap: onCheckUpdates,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 10,
-                              ),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(12),
-                                color: tokens.accentPrimary
-                                    .withValues(alpha: 0.22),
-                                border: Border.all(
-                                  color: tokens.accentPrimary
-                                      .withValues(alpha: 0.45),
-                                ),
-                              ),
-                              child: ListenableBuilder(
-                                listenable: AnimeUpdateService.instance,
-                                builder: (context, _) {
-                                  if (AnimeUpdateService.instance.isChecking) {
-                                    return DawnOrbitLoader(
-                                      size: 18,
+                            const SizedBox(width: 12),
+                            ListenableBuilder(
+                              listenable: AnimeUpdateService.instance,
+                              builder: (context, _) {
+                                final checking =
+                                    AnimeUpdateService.instance.isChecking;
+                                return LiquidDroplet(
+                                  enabled: !checking,
+                                  onTap: onCheckUpdates,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 10,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(999),
                                       color: tokens.accentPrimary,
-                                    );
-                                  }
-                                  return Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: <Widget>[
-                                      Icon(
-                                        Icons.refresh_rounded,
-                                        size: 16,
-                                        color: tokens.accentPrimary,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        '立即检测更新',
-                                        style: TextStyle(
-                                          color: tokens.isDark
-                                              ? Colors.white
-                                              : tokens.accentPrimary,
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ],
-                                  );
-                                },
-                              ),
+                                    ),
+                                    child: checking
+                                        ? DawnOrbitLoader(
+                                            size: 18,
+                                            color: onPrimary,
+                                          )
+                                        : Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: <Widget>[
+                                              Icon(
+                                                Icons.refresh_rounded,
+                                                size: 16,
+                                                color: onPrimary,
+                                              ),
+                                              const SizedBox(width: 6),
+                                              Text(
+                                                '检测追番更新',
+                                                style: TextStyle(
+                                                  color: onPrimary,
+                                                  fontSize: 12.5,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                  ),
+                                );
+                              },
                             ),
-                          ),
-                        ],
-                      );
-                    },
+                          ],
+                        );
+                      },
+                    ),
                   ),
                 ),
                 const SizedBox(height: 18),
+                // Crisp pure-white architectural bento grid.
                 LayoutBuilder(
                   builder: (context, constraints) {
                     final columns = constraints.maxWidth > 720 ? 3 : 2;
@@ -476,42 +545,36 @@ class _CustomMyHubView extends StatelessWidget {
                         title: '观看历史',
                         subtitle: '查看跨规则播放进度与记录',
                         icon: Icons.history_rounded,
-                        color: tokens.accentPrimary,
                         onTap: () => context.pushNamed('/settings/history/'),
                       ),
                       _HubActionTile(
                         title: '离线缓存',
                         subtitle: '管理本地已下载番剧剧集',
                         icon: Icons.download_done_rounded,
-                        color: tokens.accentSecondary,
                         onTap: () => context.pushNamed('/settings/download/'),
                       ),
                       _HubActionTile(
                         title: '规则管理',
                         subtitle: '管理与导入视频解析规则',
-                        icon: Icons.extension_rounded,
-                        color: tokens.success,
+                        icon: Icons.extension_outlined,
                         onTap: () => context.pushNamed('/settings/plugin/'),
                       ),
                       _HubActionTile(
                         title: '外观与背景工坊',
-                        subtitle: '切换明暗主题、氛围光与壁纸',
-                        icon: Icons.palette_rounded,
-                        color: const Color(0xFFA78BFA),
+                        subtitle: '切换画布配色、主题与壁纸',
+                        icon: Icons.palette_outlined,
                         onTap: onOpenThemeStudio,
                       ),
                       _HubActionTile(
                         title: '应用设置',
                         subtitle: '播放器、弹幕、同步与网络选项',
-                        icon: Icons.settings_rounded,
-                        color: tokens.warning,
+                        icon: Icons.tune_rounded,
                         onTap: () => context.pushNamed('/settings/'),
                       ),
                       _HubActionTile(
                         title: '关于 Kazumi',
                         subtitle: '版本信息、开源致谢与检查更新',
                         icon: Icons.info_outline_rounded,
-                        color: tokens.textSecondary,
                         onTap: () => context.pushNamed('/settings/about/'),
                       ),
                     ];
@@ -527,32 +590,32 @@ class _CustomMyHubView extends StatelessWidget {
                       ),
                       itemBuilder: (context, index) {
                         final tile = cards[index];
-                        return LiquidSpringPress(
-                          onTap: tile.onTap,
-                          child: LiquidGlassSurface(
+                        return StaggeredReveal(
+                          index: index + 1,
+                          child: EditorialCard(
                             borderRadius:
-                                const BorderRadius.all(Radius.circular(20)),
+                                const BorderRadius.all(Radius.circular(18)),
                             padding: const EdgeInsets.all(16),
-                            tokens: tokens,
+                            onTap: tile.onTap,
                             child: Row(
                               children: <Widget>[
                                 Container(
                                   width: 42,
                                   height: 42,
                                   decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(13),
-                                    color: tile.color.withValues(alpha: 0.16),
+                                    borderRadius: BorderRadius.circular(12),
+                                    color: tokens.quietSurface,
                                     border: Border.all(
-                                      color: tile.color.withValues(alpha: 0.36),
+                                      color: tokens.hairlineBorder,
                                     ),
                                   ),
                                   child: Icon(
                                     tile.icon,
-                                    size: 21,
-                                    color: tile.color,
+                                    size: 20,
+                                    color: tokens.textPrimary,
                                   ),
                                 ),
-                                const SizedBox(width: 12),
+                                const SizedBox(width: 14),
                                 Expanded(
                                   child: Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
@@ -565,6 +628,7 @@ class _CustomMyHubView extends StatelessWidget {
                                           color: tokens.textPrimary,
                                           fontSize: 14.5,
                                           fontWeight: FontWeight.w700,
+                                          letterSpacing: -0.2,
                                         ),
                                       ),
                                       const SizedBox(height: 3),
@@ -574,11 +638,17 @@ class _CustomMyHubView extends StatelessWidget {
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
                                           color: tokens.textMuted,
-                                          fontSize: 11.5,
+                                          fontSize: 12,
+                                          height: 1.3,
                                         ),
                                       ),
                                     ],
                                   ),
+                                ),
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 18,
+                                  color: tokens.textMuted,
                                 ),
                               ],
                             ),
@@ -588,22 +658,23 @@ class _CustomMyHubView extends StatelessWidget {
                     );
                   },
                 ),
-                const SizedBox(height: 20),
-                LiquidSpringPress(
-                  onTap: () => CustomStorage.instance.setCustomUiEnabled(false),
-                  child: LiquidGlassSurface(
-                    borderRadius: const BorderRadius.all(Radius.circular(18)),
+                const SizedBox(height: 22),
+                StaggeredReveal(
+                  index: 7,
+                  child: EditorialCard(
+                    borderRadius: const BorderRadius.all(Radius.circular(16)),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 18,
                       vertical: 14,
                     ),
-                    tokens: tokens,
+                    onTap: () =>
+                        CustomStorage.instance.setCustomUiEnabled(false),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: <Widget>[
                         Icon(
                           Icons.swap_horiz_rounded,
-                          size: 19,
+                          size: 18,
                           color: tokens.textSecondary,
                         ),
                         const SizedBox(width: 8),
@@ -611,7 +682,7 @@ class _CustomMyHubView extends StatelessWidget {
                           '切回原版 Kazumi UI',
                           style: TextStyle(
                             color: tokens.textPrimary,
-                            fontSize: 14,
+                            fontSize: 13.5,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -633,13 +704,11 @@ class _HubActionTile {
     required this.title,
     required this.subtitle,
     required this.icon,
-    required this.color,
     required this.onTap,
   });
 
   final String title;
   final String subtitle;
   final IconData icon;
-  final Color color;
   final VoidCallback onTap;
 }
