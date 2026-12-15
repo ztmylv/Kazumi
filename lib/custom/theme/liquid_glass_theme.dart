@@ -534,10 +534,15 @@ class _LiquidGlassSurfaceState extends State<LiquidGlassSurface> {
       ),
       child: ClipRRect(
         borderRadius: resolvedRadius,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: widget.blur, sigmaY: widget.blur),
-          child: interior,
-        ),
+        child: widget.blur > 0
+            ? BackdropFilter(
+                filter: ImageFilter.blur(
+                  sigmaX: widget.blur,
+                  sigmaY: widget.blur,
+                ),
+                child: interior,
+              )
+            : interior,
       ),
     );
 

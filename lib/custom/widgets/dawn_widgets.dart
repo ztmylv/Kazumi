@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:kazumi/custom/motion/liquid_motion.dart';
@@ -641,6 +642,8 @@ class DawnTiltSlider extends StatefulWidget {
     this.labelBuilder,
     this.onChanged,
     this.onChangeEnd,
+    this.onChangeCancel,
+    this.showTooltip = true,
     this.activeColor,
     this.height = 34.0,
   });
@@ -652,6 +655,8 @@ class DawnTiltSlider extends StatefulWidget {
   final String Function(double)? labelBuilder;
   final ValueChanged<double>? onChanged;
   final ValueChanged<double>? onChangeEnd;
+  final VoidCallback? onChangeCancel;
+  final bool showTooltip;
   final Color? activeColor;
   final double height;
 
@@ -674,6 +679,7 @@ class _DawnTiltSliderState extends State<DawnTiltSlider>
   bool _isHovered = false;
   bool _isDragging = false;
   double? _dragValue;
+  double? _hoverValue;
   double _trackWidth = 1.0;
 
   @override
@@ -683,6 +689,18 @@ class _DawnTiltSliderState extends State<DawnTiltSlider>
       vsync: this,
       value: 0.0,
     );
+  }
+
+  @override
+  void didUpdateWidget(covariant DawnTiltSlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.showTooltip && !_isDragging && _tooltipEntry != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !widget.showTooltip && !_isDragging) {
+          _removeTooltip();
+        }
+      });
+    }
   }
 
   @override
@@ -707,7 +725,7 @@ class _DawnTiltSliderState extends State<DawnTiltSlider>
   }
 
   void _showOrUpdateTooltip() {
-    if (widget.labelBuilder == null) {
+    if (!widget.showTooltip || widget.labelBuilder == null || !mounted) {
       _removeTooltip();
       return;
     }
@@ -766,15 +784,24 @@ class _DawnTiltSliderState extends State<DawnTiltSlider>
     _showOrUpdateTooltip();
   }
 
-  void _handleDragEnd() {
+  void _handleDragEnd({bool cancelled = false}) {
+    if (!_isDragging) return;
     final finalVal = _currentValue;
     setState(() {
       _isDragging = false;
       _dragValue = null;
     });
     _springTiltTo(0.0);
-    widget.onChangeEnd?.call(finalVal);
-    if (!_isHovered) {
+    if (cancelled) {
+      if (widget.onChangeCancel != null) {
+        widget.onChangeCancel!.call();
+      } else {
+        widget.onChangeEnd?.call(finalVal);
+      }
+    } else {
+      widget.onChangeEnd?.call(finalVal);
+    }
+    if (!_isHovered || !widget.showTooltip) {
       _removeTooltip();
     } else {
       _tooltipEntry?.markNeedsBuild();
@@ -783,12 +810,18 @@ class _DawnTiltSliderState extends State<DawnTiltSlider>
 
   Widget _buildTooltipOverlay(BuildContext context) {
     final builder = widget.labelBuilder;
-    if (builder == null) {
+    if (builder == null || (!widget.showTooltip && !_isDragging)) {
       return const SizedBox.shrink();
     }
     final tokens = LiquidGlassTokens.current();
-    final label = builder(_currentValue);
-    final thumbX = _normalizedValue * _trackWidth;
+    final displayValue =
+        (_isDragging ? _currentValue : (_hoverValue ?? _currentValue))
+            .clamp(widget.min, widget.max)
+            .toDouble();
+    final displayRatio =
+        ((displayValue - widget.min) / _safeRange).clamp(0.0, 1.0).toDouble();
+    final label = builder(displayValue);
+    final thumbX = displayRatio * _trackWidth;
 
     return Positioned.fill(
       child: IgnorePointer(
@@ -861,32 +894,51 @@ class _DawnTiltSliderState extends State<DawnTiltSlider>
 
           return MouseRegion(
             cursor: SystemMouseCursors.click,
-            onEnter: (_) {
-              setState(() => _isHovered = true);
-              if (widget.labelBuilder != null) {
+            onEnter: (event) {
+              setState(() {
+                _isHovered = true;
+                _hoverValue = _valueFromLocalDx(event.localPosition.dx);
+              });
+              if (widget.showTooltip && widget.labelBuilder != null) {
                 _showOrUpdateTooltip();
               }
             },
-            onHover: (_) {
-              if (_isHovered && !_isDragging && _tooltipEntry != null) {
-                _tooltipEntry?.markNeedsBuild();
+            onHover: (event) {
+              _hoverValue = _valueFromLocalDx(event.localPosition.dx);
+              if (_isHovered &&
+                  !_isDragging &&
+                  widget.showTooltip &&
+                  widget.labelBuilder != null) {
+                _showOrUpdateTooltip();
               }
             },
             onExit: (_) {
-              setState(() => _isHovered = false);
+              setState(() {
+                _isHovered = false;
+                _hoverValue = null;
+              });
               if (!_isDragging) {
                 _removeTooltip();
               }
             },
-            child: GestureDetector(
+            child: RawGestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTapDown: (details) => _handleDragStart(details.localPosition.dx),
-              onTapUp: (_) => _handleDragEnd(),
-              onHorizontalDragStart: (details) =>
-                  _handleDragStart(details.localPosition.dx),
-              onHorizontalDragUpdate: _handleDragUpdate,
-              onHorizontalDragEnd: (_) => _handleDragEnd(),
-              onHorizontalDragCancel: _handleDragEnd,
+              gestures: <Type, GestureRecognizerFactory>{
+                _DawnSliderDragRecognizer:
+                    GestureRecognizerFactoryWithHandlers<
+                        _DawnSliderDragRecognizer>(
+                  _DawnSliderDragRecognizer.new,
+                  (recognizer) {
+                    recognizer.onStart =
+                        (details) => _handleDragStart(details.localPosition.dx);
+                    recognizer.onUpdate = _handleDragUpdate;
+                    recognizer.onEnd =
+                        (_) => _handleDragEnd(cancelled: recognizer.cancelled);
+                    recognizer.onCancel =
+                        () => _handleDragEnd(cancelled: true);
+                  },
+                ),
+              },
               child: SizedBox(
                 height: widget.height,
                 width: double.infinity,
@@ -968,4 +1020,26 @@ class _DawnTiltSliderState extends State<DawnTiltSlider>
       ),
     );
   }
+}
+
+class _DawnSliderDragRecognizer extends HorizontalDragGestureRecognizer {
+  bool cancelled = false;
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    cancelled = false;
+    super.addAllowedPointer(event);
+    resolve(GestureDisposition.accepted);
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (event is PointerCancelEvent) {
+      cancelled = true;
+    }
+    super.handleEvent(event);
+  }
+
+  @override
+  String get debugDescription => 'dawn slider drag';
 }
