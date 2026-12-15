@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_modular/flutter_modular.dart';
+import 'package:kazumi/custom/pages/custom_local_sync_page.dart'; // [CUSTOM-UI]
+import 'package:kazumi/custom/pages/custom_settings_page.dart'; // [CUSTOM-UI]
+import 'package:kazumi/custom/storage/custom_storage.dart'; // [CUSTOM-UI]
 import 'package:kazumi/pages/about/about_module.dart';
 import 'package:kazumi/pages/download/download_page_module.dart';
 import 'package:kazumi/pages/history/history_module.dart';
@@ -31,10 +34,20 @@ final settingsModule = createModule(
   register: (c) {
     c.route(
       '/',
-      child: (context, state) => SettingsPage(location: state.uri.path),
+      // [CUSTOM-UI] Switch live between CustomSettingsPage and original SettingsPage
+      child: (context, state) => ListenableBuilder(
+        listenable: CustomStorage.instance,
+        builder: (context, _) => CustomStorage.instance.customUiEnabled
+            ? CustomSettingsPage(location: state.uri.path)
+            : SettingsPage(location: state.uri.path),
+      ),
       children: (sub) {
         sub
           ..route('/', child: (context, state) => const SettingsIndexPage())
+          ..route(
+            '/local-sync', // [CUSTOM-UI]
+            child: (context, state) => const CustomLocalSyncPage(),
+          )
           ..route('/sync', child: (context, state) => const SyncSettingsPage())
           ..route('/bangumi/',
               child: (context, state) => const BangumiSyncPage())

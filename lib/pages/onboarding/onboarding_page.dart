@@ -6,6 +6,7 @@ import 'package:flutter_modular/flutter_modular.dart';
 
 import 'package:kazumi/bean/appbar/sys_app_bar.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
+import 'package:kazumi/custom/pages/local_kazumi_sync_step.dart'; // [CUSTOM-UI]
 import 'package:kazumi/pages/my/my_controller.dart';
 import 'package:kazumi/pages/onboarding/steps/disclaimer_step.dart';
 import 'package:kazumi/pages/onboarding/steps/mirror_settings_step.dart';
@@ -32,6 +33,7 @@ class OnboardingPage extends StatefulWidget {
 
 enum _OnboardingStep {
   welcome('使用约定'),
+  localSync('同步本机 Kazumi'), // [CUSTOM-UI]
   updates('更新来源'),
   mirrors('访问加速'),
   rules('添加规则');
@@ -45,6 +47,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
   final _pageController = PageController();
   final _steps = [
     _OnboardingStep.welcome,
+    if (Platform.isWindows) _OnboardingStep.localSync, // [CUSTOM-UI]
     if (Platform.isAndroid) _OnboardingStep.updates,
     _OnboardingStep.mirrors,
     _OnboardingStep.rules,
@@ -71,6 +74,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   Widget _buildStep(_OnboardingStep step) => switch (step) {
         _OnboardingStep.welcome => const DisclaimerStep(),
+        _OnboardingStep.localSync => const LocalKazumiSyncStep(), // [CUSTOM-UI]
         _OnboardingStep.updates => UpdateSourceStep(
             useGithubUpdate: _useGithubUpdate,
             onChanged: (value) {

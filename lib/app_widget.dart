@@ -14,6 +14,7 @@ import 'package:window_manager/window_manager.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/bean/dialog/exit_confirmation_dialog.dart';
 import 'package:kazumi/bean/settings/theme_provider.dart';
+import 'package:kazumi/custom/features/local_sync/local_kazumi_sync_service.dart'; // [CUSTOM-UI]
 import 'package:kazumi/custom/storage/custom_storage.dart'; // [CUSTOM-UI]
 import 'package:kazumi/custom/theme/liquid_glass_theme.dart'; // [CUSTOM-UI]
 import 'package:kazumi/navigation.dart';
@@ -42,6 +43,9 @@ class _AppWidgetState extends State<AppWidget>
     windowManager.addListener(this);
     WidgetsBinding.instance.addObserver(this);
     _initializePlatformIntegrations();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      LocalKazumiSyncService.instance.startAutoSync(); // [CUSTOM-UI]
+    });
   }
 
   Future<void> _initializePlatformIntegrations() async {
@@ -247,6 +251,7 @@ class _AppWidgetState extends State<AppWidget>
       KazumiLogger()
           .i("AppLifecycleState.resumed: Application moved to foreground");
       await MeteredNetworkService.refresh();
+      LocalKazumiSyncService.instance.onAppResumed(); // [CUSTOM-UI]
     } else if (state == AppLifecycleState.inactive) {
       KazumiLogger().i("AppLifecycleState.inactive: Application is inactive");
     }

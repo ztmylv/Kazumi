@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:kazumi/app_module.dart';
 import 'package:kazumi/app_widget.dart';
+import 'package:kazumi/custom/features/local_sync/standalone_path_provider.dart'; // [CUSTOM-UI]
 import 'package:kazumi/custom/storage/custom_storage.dart'; // [CUSTOM-UI]
 import 'package:flutter_modular/flutter_modular.dart';
 import 'package:kazumi/bean/settings/theme_provider.dart';
@@ -29,6 +30,7 @@ import 'package:kazumi/navigation.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   registerMsixPathProvider();
+  registerCustomStandalonePathProvider(); // [CUSTOM-UI]
   AppDeepLinks().start();
   registerEchHttpLicenses();
   MediaKit.ensureInitialized();

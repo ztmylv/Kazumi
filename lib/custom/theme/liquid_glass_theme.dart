@@ -196,22 +196,55 @@ class LiquidGlassTokens {
 }
 
 /// Builds a crisp Porcelain & Ink Material 3 [ThemeData] matching [CustomStorage].
+///
+/// Uses an opaque `scaffoldBackgroundColor: tokens.surfaceBg` so upstream Kazumi
+/// Scaffolds (Search, Settings, History, Downloads, etc.) render cleanly on the
+/// Pure White / Obsidian canvas with zero compositor bleed or Material 3 purple tint.
 ThemeData buildCustomThemeData(CustomStorage storage) {
   final tokens = LiquidGlassTokens.fromStorage(storage);
   final brightness = tokens.isDark ? Brightness.dark : Brightness.light;
-  final baseColorScheme = ColorScheme.fromSeed(
-    seedColor: tokens.accentPrimary,
+  final onAccent = tokens.isDark ? const Color(0xFF111113) : Colors.white;
+  final surfaceLow =
+      tokens.isDark ? const Color(0xFF141417) : const Color(0xFFFAFAFB);
+  final surfaceHigh =
+      tokens.isDark ? const Color(0xFF242429) : const Color(0xFFF0F0F3);
+  final surfaceHighest =
+      tokens.isDark ? const Color(0xFF2C2C32) : const Color(0xFFE8E8ED);
+
+  final colorScheme = ColorScheme(
     brightness: brightness,
-  );
-  final colorScheme = baseColorScheme.copyWith(
     primary: tokens.accentPrimary,
-    onPrimary: tokens.isDark ? const Color(0xFF111113) : Colors.white,
+    onPrimary: onAccent,
+    primaryContainer: tokens.quietSurface,
+    onPrimaryContainer: tokens.textPrimary,
     secondary: tokens.accentEditorial,
     onSecondary: Colors.white,
+    secondaryContainer: tokens.quietSurface,
+    onSecondaryContainer: tokens.textPrimary,
+    tertiary: tokens.accentSecondary,
+    onTertiary: onAccent,
+    tertiaryContainer: tokens.quietSurface,
+    onTertiaryContainer: tokens.textPrimary,
+    error: tokens.danger,
+    onError: Colors.white,
+    errorContainer: tokens.danger.withValues(alpha: tokens.isDark ? 0.22 : 0.12),
+    onErrorContainer: tokens.danger,
     surface: tokens.surfaceBg,
     onSurface: tokens.textPrimary,
-    error: tokens.danger,
+    onSurfaceVariant: tokens.textSecondary,
+    surfaceContainerLowest: tokens.elevatedSurface,
+    surfaceContainerLow: surfaceLow,
+    surfaceContainer: tokens.quietSurface,
+    surfaceContainerHigh: surfaceHigh,
+    surfaceContainerHighest: surfaceHighest,
     outline: tokens.hairlineBorder,
+    outlineVariant: tokens.hairlineBorder,
+    shadow: Colors.black,
+    scrim: Colors.black,
+    inverseSurface: tokens.textPrimary,
+    onInverseSurface: tokens.surfaceBg,
+    inversePrimary: tokens.accentEditorial,
+    surfaceTint: Colors.transparent,
   );
 
   return ThemeData(
@@ -219,8 +252,9 @@ ThemeData buildCustomThemeData(CustomStorage storage) {
     brightness: brightness,
     fontFamily: 'MI_Sans_Regular',
     colorScheme: colorScheme,
-    scaffoldBackgroundColor: Colors.transparent,
+    scaffoldBackgroundColor: tokens.surfaceBg,
     canvasColor: tokens.surfaceBg,
+    cardColor: tokens.elevatedSurface,
     dividerColor: tokens.hairlineBorder,
     splashFactory: NoSplash.splashFactory,
     highlightColor: Colors.transparent,
@@ -228,6 +262,123 @@ ThemeData buildCustomThemeData(CustomStorage storage) {
         ? Colors.white.withValues(alpha: 0.05)
         : Colors.black.withValues(alpha: 0.035),
     iconTheme: IconThemeData(color: tokens.textPrimary, size: 20),
+    appBarTheme: AppBarTheme(
+      backgroundColor: tokens.surfaceBg,
+      foregroundColor: tokens.textPrimary,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      iconTheme: IconThemeData(color: tokens.textPrimary),
+      titleTextStyle: TextStyle(
+        color: tokens.textPrimary,
+        fontFamily: 'MI_Sans_Regular',
+        fontSize: 18,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.3,
+      ),
+    ),
+    cardTheme: CardThemeData(
+      color: tokens.elevatedSurface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: tokens.hairlineBorder),
+      ),
+    ),
+    listTileTheme: ListTileThemeData(
+      iconColor: tokens.textPrimary,
+      textColor: tokens.textPrimary,
+      subtitleTextStyle: TextStyle(
+        color: tokens.textSecondary,
+        fontFamily: 'MI_Sans_Regular',
+        fontSize: 12.5,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith<Color?>((states) {
+        if (states.contains(WidgetState.selected)) {
+          return onAccent;
+        }
+        return tokens.isDark ? const Color(0xFFA1A1A6) : Colors.white;
+      }),
+      trackColor: WidgetStateProperty.resolveWith<Color?>((states) {
+        if (states.contains(WidgetState.selected)) {
+          return tokens.accentPrimary;
+        }
+        return tokens.isDark
+            ? Colors.white.withValues(alpha: 0.16)
+            : Colors.black.withValues(alpha: 0.12);
+      }),
+      trackOutlineColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: tokens.quietSurface,
+      hintStyle: TextStyle(color: tokens.textMuted),
+      labelStyle: TextStyle(color: tokens.textSecondary),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: tokens.hairlineBorder),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: tokens.hairlineBorder),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: tokens.accentPrimary, width: 1.4),
+      ),
+    ),
+    dividerTheme: DividerThemeData(
+      color: tokens.hairlineBorder,
+      thickness: 1,
+      space: 1,
+    ),
+    navigationRailTheme: NavigationRailThemeData(
+      backgroundColor: surfaceLow,
+      indicatorColor: tokens.accentPrimary,
+      selectedIconTheme: IconThemeData(color: onAccent),
+      unselectedIconTheme: IconThemeData(color: tokens.textSecondary),
+      selectedLabelTextStyle: TextStyle(
+        color: tokens.textPrimary,
+        fontWeight: FontWeight.w600,
+      ),
+      unselectedLabelTextStyle: TextStyle(
+        color: tokens.textSecondary,
+        fontWeight: FontWeight.w500,
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: tokens.elevatedSurface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: BorderSide(color: tokens.hairlineBorder),
+      ),
+      titleTextStyle: TextStyle(
+        color: tokens.textPrimary,
+        fontFamily: 'MI_Sans_Regular',
+        fontSize: 17,
+        fontWeight: FontWeight.w700,
+      ),
+      contentTextStyle: TextStyle(
+        color: tokens.textSecondary,
+        fontFamily: 'MI_Sans_Regular',
+        fontSize: 13.5,
+      ),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: tokens.elevatedSurface,
+      surfaceTintColor: Colors.transparent,
+      modalBackgroundColor: tokens.elevatedSurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+    ),
     textTheme: TextTheme(
       headlineMedium: TextStyle(
         color: tokens.textPrimary,
