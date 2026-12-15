@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:kazumi/custom/pages/custom_player_hud.dart'; // [CUSTOM-UI]
+import 'package:kazumi/custom/storage/custom_storage.dart'; // [CUSTOM-UI]
 import 'package:kazumi/pages/player/player_item_panel.dart';
 import 'package:kazumi/pages/player/player_keyboard_shortcuts.dart';
 import 'package:kazumi/pages/player/controller/player_super_resolution.dart';
@@ -1465,37 +1467,85 @@ class _PlayerItemState extends State<PlayerItem>
                     (Platform.isAndroid &&
                             (videoPageController.isPip || _pipEnterRequested))
                         ? const SizedBox.shrink()
-                        : PlayerItemPanel(
-                            fillsWindow: widget.fillsWindow,
-                            playerController: playerController,
-                            videoPageController: videoPageController,
-                            onBackPressed: widget.onBackPressed,
-                            setPlaybackSpeed: setPlaybackSpeed,
-                            showDanmakuSwitch: showDanmakuSwitch,
-                            onToggleSidePanel: widget.onToggleSidePanel,
-                            handleFullscreen: handleFullscreen,
-                            enterAndroidPictureInPicture:
-                                enterAndroidPictureInPicture,
-                            handleProgressBarDragStart:
-                                handleProgressBarDragStart,
-                            handleProgressBarDragEnd: handleProgressBarDragEnd,
-                            showSuperResolutionDialog:
-                                showSuperResolutionDialog,
-                            onNextEpisode: () => handlePreNextEpisode('next'),
-                            panelVisibilityController:
-                                _panelVisibilityController,
-                            keyboardFocus: widget.keyboardFocus,
-                            acquirePlayerPanelHold: acquirePlayerPanelHold,
-                            onMenuVisibilityChanged:
-                                _handlePlayerMenuVisibilityChanged,
-                            handleDanmaku: handleDanmaku,
-                            showVideoInfo: showVideoInfo,
-                            showSyncPlayPanel: showSyncPlayPanel,
-                            pauseForTimedShutdown: widget.pauseForTimedShutdown,
-                            disableAnimations: widget.disableAnimations,
-                            handleScreenShot: handleScreenshot,
-                            showScreenshotCandidates: showScreenshotCandidates,
-                            skipOP: skipOP,
+                        : ListenableBuilder(
+                            // [CUSTOM-UI] Switch live between Liquid Glass HUD and original panel
+                            listenable: CustomStorage.instance,
+                            builder: (context, _) => CustomStorage
+                                    .instance.customUiEnabled
+                                ? CustomPlayerHud(
+                                    fillsWindow: widget.fillsWindow,
+                                    playerController: playerController,
+                                    videoPageController: videoPageController,
+                                    onBackPressed: widget.onBackPressed,
+                                    setPlaybackSpeed: setPlaybackSpeed,
+                                    showDanmakuSwitch: showDanmakuSwitch,
+                                    onToggleSidePanel: widget.onToggleSidePanel,
+                                    handleFullscreen: handleFullscreen,
+                                    enterAndroidPictureInPicture:
+                                        enterAndroidPictureInPicture,
+                                    handleProgressBarDragStart:
+                                        handleProgressBarDragStart,
+                                    handleProgressBarDragEnd:
+                                        handleProgressBarDragEnd,
+                                    showSuperResolutionDialog:
+                                        showSuperResolutionDialog,
+                                    onNextEpisode: () =>
+                                        handlePreNextEpisode('next'),
+                                    panelVisibilityController:
+                                        _panelVisibilityController,
+                                    keyboardFocus: widget.keyboardFocus,
+                                    acquirePlayerPanelHold:
+                                        acquirePlayerPanelHold,
+                                    onMenuVisibilityChanged:
+                                        _handlePlayerMenuVisibilityChanged,
+                                    handleDanmaku: handleDanmaku,
+                                    showVideoInfo: showVideoInfo,
+                                    showSyncPlayPanel: showSyncPlayPanel,
+                                    pauseForTimedShutdown:
+                                        widget.pauseForTimedShutdown,
+                                    disableAnimations: widget.disableAnimations,
+                                    handleScreenShot: handleScreenshot,
+                                    showScreenshotCandidates:
+                                        showScreenshotCandidates,
+                                    skipOP: skipOP,
+                                  )
+                                : PlayerItemPanel(
+                                    fillsWindow: widget.fillsWindow,
+                                    playerController: playerController,
+                                    videoPageController: videoPageController,
+                                    onBackPressed: widget.onBackPressed,
+                                    setPlaybackSpeed: setPlaybackSpeed,
+                                    showDanmakuSwitch: showDanmakuSwitch,
+                                    onToggleSidePanel: widget.onToggleSidePanel,
+                                    handleFullscreen: handleFullscreen,
+                                    enterAndroidPictureInPicture:
+                                        enterAndroidPictureInPicture,
+                                    handleProgressBarDragStart:
+                                        handleProgressBarDragStart,
+                                    handleProgressBarDragEnd:
+                                        handleProgressBarDragEnd,
+                                    showSuperResolutionDialog:
+                                        showSuperResolutionDialog,
+                                    onNextEpisode: () =>
+                                        handlePreNextEpisode('next'),
+                                    panelVisibilityController:
+                                        _panelVisibilityController,
+                                    keyboardFocus: widget.keyboardFocus,
+                                    acquirePlayerPanelHold:
+                                        acquirePlayerPanelHold,
+                                    onMenuVisibilityChanged:
+                                        _handlePlayerMenuVisibilityChanged,
+                                    handleDanmaku: handleDanmaku,
+                                    showVideoInfo: showVideoInfo,
+                                    showSyncPlayPanel: showSyncPlayPanel,
+                                    pauseForTimedShutdown:
+                                        widget.pauseForTimedShutdown,
+                                    disableAnimations: widget.disableAnimations,
+                                    handleScreenShot: handleScreenshot,
+                                    showScreenshotCandidates:
+                                        showScreenshotCandidates,
+                                    skipOP: skipOP,
+                                  ),
                           ),
                     Positioned.fill(
                       left: 16,

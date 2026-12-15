@@ -14,6 +14,8 @@ import 'package:window_manager/window_manager.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/bean/dialog/exit_confirmation_dialog.dart';
 import 'package:kazumi/bean/settings/theme_provider.dart';
+import 'package:kazumi/custom/storage/custom_storage.dart'; // [CUSTOM-UI]
+import 'package:kazumi/custom/theme/liquid_glass_theme.dart'; // [CUSTOM-UI]
 import 'package:kazumi/navigation.dart';
 import 'package:kazumi/utils/constants.dart';
 import 'package:kazumi/utils/device.dart';
@@ -158,8 +160,14 @@ class _AppWidgetState extends State<AppWidget>
   void _syncWindowsTitleBarBrightness(ThemeProvider themeProvider) {
     if (!Platform.isWindows) return;
 
-    final brightness =
-        themeProvider.isEffectiveDark() ? Brightness.dark : Brightness.light;
+    // [CUSTOM-UI] Follow Liquid Glass dark/light mode when custom UI is active
+    final brightness = CustomStorage.instance.customUiEnabled
+        ? (CustomStorage.instance.isDarkMode
+            ? Brightness.dark
+            : Brightness.light)
+        : (themeProvider.isEffectiveDark()
+            ? Brightness.dark
+            : Brightness.light);
     if (_lastTitleBarBrightness == brightness) return;
 
     _lastTitleBarBrightness = brightness;
@@ -259,42 +267,57 @@ class _AppWidgetState extends State<AppWidget>
     final ThemeProvider themeProvider = context.watch<ThemeProvider>();
     bool oledEnhance = GStorage.getSetting(SettingsKeys.oledEnhance);
 
-    var app = DynamicColorBuilder(
-      builder: (theme, darkTheme) {
-        final useDynamicColor =
-            themeProvider.useDynamicColor && theme != null && darkTheme != null;
-        final lightTheme = useDynamicColor
-            ? _buildAppTheme(
-                brightness: Brightness.light,
-                colorScheme: theme,
-                fontFamily: themeProvider.currentFontFamily,
-              )
-            : themeProvider.light;
-        final dynamicDarkTheme = useDynamicColor
-            ? _buildAppTheme(
-                brightness: Brightness.dark,
-                colorScheme: darkTheme,
-                fontFamily: themeProvider.currentFontFamily,
-              )
-            : themeProvider.dark;
-        final effectiveDarkTheme = useDynamicColor && oledEnhance
-            ? oledDarkTheme(dynamicDarkTheme)
-            : dynamicDarkTheme;
+    var app = ListenableBuilder(
+      // [CUSTOM-UI] Reactively apply Liquid Glass theme when custom UI is active
+      listenable: CustomStorage.instance,
+      builder: (context, _) {
+        _syncWindowsTitleBarBrightness(themeProvider);
+        final useCustomUi = CustomStorage.instance.customUiEnabled;
+        final customTheme =
+            useCustomUi ? buildCustomThemeData(CustomStorage.instance) : null;
+        final customThemeMode = CustomStorage.instance.isDarkMode
+            ? ThemeMode.dark
+            : ThemeMode.light;
 
-        return MaterialApp.router(
-          title: "Kazumi",
-          localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          supportedLocales: const [
-            Locale.fromSubtags(
-                languageCode: 'zh', scriptCode: 'Hans', countryCode: "CN")
-          ],
-          locale: const Locale.fromSubtags(
-              languageCode: 'zh', scriptCode: 'Hans', countryCode: "CN"),
-          theme: lightTheme,
-          darkTheme: effectiveDarkTheme,
-          themeMode: themeProvider.themeMode,
-          scaffoldMessengerKey: rootScaffoldMessengerKey,
-          routerConfig: ModularApp.routerConfigOf(context),
+        return DynamicColorBuilder(
+          builder: (theme, darkTheme) {
+            final useDynamicColor = themeProvider.useDynamicColor &&
+                theme != null &&
+                darkTheme != null;
+            final lightTheme = useDynamicColor
+                ? _buildAppTheme(
+                    brightness: Brightness.light,
+                    colorScheme: theme,
+                    fontFamily: themeProvider.currentFontFamily,
+                  )
+                : themeProvider.light;
+            final dynamicDarkTheme = useDynamicColor
+                ? _buildAppTheme(
+                    brightness: Brightness.dark,
+                    colorScheme: darkTheme,
+                    fontFamily: themeProvider.currentFontFamily,
+                  )
+                : themeProvider.dark;
+            final effectiveDarkTheme = useDynamicColor && oledEnhance
+                ? oledDarkTheme(dynamicDarkTheme)
+                : dynamicDarkTheme;
+
+            return MaterialApp.router(
+              title: "Kazumi",
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
+              supportedLocales: const [
+                Locale.fromSubtags(
+                    languageCode: 'zh', scriptCode: 'Hans', countryCode: "CN")
+              ],
+              locale: const Locale.fromSubtags(
+                  languageCode: 'zh', scriptCode: 'Hans', countryCode: "CN"),
+              theme: customTheme ?? lightTheme,
+              darkTheme: customTheme ?? effectiveDarkTheme,
+              themeMode: useCustomUi ? customThemeMode : themeProvider.themeMode,
+              scaffoldMessengerKey: rootScaffoldMessengerKey,
+              routerConfig: ModularApp.routerConfigOf(context),
+            );
+          },
         );
       },
     );

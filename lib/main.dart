@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:kazumi/app_module.dart';
 import 'package:kazumi/app_widget.dart';
+import 'package:kazumi/custom/storage/custom_storage.dart'; // [CUSTOM-UI]
 import 'package:flutter_modular/flutter_modular.dart';
 import 'package:kazumi/bean/settings/theme_provider.dart';
 import 'package:path_provider/path_provider.dart';
@@ -48,6 +49,7 @@ void main() async {
     final hivePath = '${(await getApplicationSupportDirectory()).path}/hive';
     await Hive.initFlutter(hivePath);
     await GStorage.init();
+    await CustomStorage.instance.init(); // [CUSTOM-UI]
   } catch (e) {
     debugPrint('Storage initialization failed: $e');
 

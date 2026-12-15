@@ -1,3 +1,4 @@
+import 'package:kazumi/custom/features/watch_record/watch_record_service.dart'; // [CUSTOM-UI]
 import 'package:kazumi/modules/bangumi/bangumi_item.dart';
 import 'package:kazumi/modules/history/history_module.dart';
 import 'package:kazumi/repositories/history_repository.dart';
@@ -31,6 +32,11 @@ abstract class _HistoryController with Store {
       progress: progress,
       duration: duration,
     );
+    CustomWatchRecordService.instance.recordPlayback(
+      identity,
+      progress,
+      duration,
+    ); // [CUSTOM-UI]
     init();
   }
 
