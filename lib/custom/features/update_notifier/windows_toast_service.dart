@@ -86,7 +86,6 @@ class WindowsToastService {
   }
 
   /// Encodes a PowerShell script as UTF-16LE Base64 for `-EncodedCommand`.
-  @visibleForTesting
   static String encodePowerShellCommand(String script) {
     final codeUnits = script.codeUnits;
     final bytes = Uint8List(codeUnits.length * 2);

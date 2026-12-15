@@ -95,8 +95,8 @@ flutter analyze
 
 上游 `.github/workflows/release.yaml` 与 `pr.yaml` 保持零修改（并在 Fork 的 Actions 中禁用，避免缺密钥/非标准 Runner 报错）。所有自定义 CI 放在独立新文件中：
 
-- `.github/workflows/custom-release.yaml`（手动 `workflow_dispatch`）：在 `windows-latest` 上运行 `flutter analyze` + `flutter test`，自动从 `pubspec.yaml` 读取上游基础版本并拼接纯数字修订号（如 `2.5.0.5`，兼容 `lib/utils/version.dart` 的 `int.parse` 比较），通过 `--dart-define=CUSTOM_APP_VERSION` 构建独立版便携包 `KazumiStudio_windows_<tag>.zip`（含 `kazumi_studio.exe` 与 `kazumi_studio_update.exe`，完全独立于原版 Kazumi），使用 `GITHUB_TOKEN` 发布到 `ztmylv/Kazumi` Releases 供应用内一键热更新。
-- `.github/workflows/sync-upstream.yaml`（每周定时 + 手动 `workflow_dispatch`）：自动快进同步 `origin/main` 至 `Predidit/Kazumi@main`，并在临时分支 `sync/upstream-main` 上尝试合并到 `custom`；无冲突则自动创建/更新 PR，有冲突则自动创建/更新 Issue 列出冲突文件（不破坏 `custom`）。
+- `.github/workflows/custom-release.yaml`（支持 `workflow_dispatch` 与 `workflow_call`）：在 `windows-latest` 上运行 `flutter analyze` + `flutter test`，自动从 `pubspec.yaml` 读取上游基础版本并拼接纯数字修订号（支持 `custom_rev=auto` 自动递增，如 `2.5.0.7`，兼容 `lib/utils/version.dart` 的 `int.parse` 比较），通过 `--dart-define=CUSTOM_APP_VERSION` 构建独立版便携包 `KazumiStudio_windows_<tag>.zip`（含 `kazumi_studio.exe` 与 `kazumi_studio_update.exe`，完全独立于原版 Kazumi），使用 `GITHUB_TOKEN` 发布到 `ztmylv/Kazumi` Releases 供应用内一键热更新。
+- `.github/workflows/sync-upstream.yaml`（每 6 小时定时 + 手动 `workflow_dispatch`）：自动快进同步 `origin/main` 至 `Predidit/Kazumi@main`，并在临时分支 `sync/upstream-main` 上尝试合并到 `custom`；无冲突且通过 `flutter analyze --no-fatal-infos --fatal-warnings` + `flutter test` 验证后，自动合并进 `custom` 并触发 `custom-release.yaml`（`custom_rev: auto`）发布新版本；有冲突则保留 `custom` 并自动创建/更新 Issue 列出冲突文件。
 
 ### F. 存储与同步兼容原则
 

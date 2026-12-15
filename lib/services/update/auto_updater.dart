@@ -229,6 +229,14 @@ class AutoUpdater {
     }
   }
 
+  // [CUSTOM-UI] Expose choice-driven update pipeline to custom update settings page
+  Future<void> startUpdateWithChoice(
+    UpdateInfo updateInfo,
+    InstallationType selectedType,
+    UpdateDownloadSource source,
+  ) =>
+      _downloadUpdateWithType(updateInfo, selectedType, source);
+
   Future<void> _downloadUpdateWithType(
       UpdateInfo updateInfo, InstallationType selectedType,
       UpdateDownloadSource source) async {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 import 'package:kazumi/bean/card/network_img_layer.dart';
 import 'package:kazumi/custom/features/update_notifier/anime_update_service.dart';
+import 'package:kazumi/custom/features/upstream_update/upstream_kazumi_update_service.dart';
 import 'package:kazumi/custom/motion/liquid_motion.dart';
 import 'package:kazumi/custom/theme/liquid_glass_theme.dart';
 import 'package:kazumi/custom/widgets/dawn_widgets.dart';
@@ -13,17 +14,20 @@ class UpdateCenterPopover extends StatelessWidget {
     super.key,
     required this.onPlayUpdate,
     required this.onRefresh,
+    this.onOpenAppUpdates,
     this.onClose,
   });
 
   final Future<void> Function(AnimeUpdateItem item) onPlayUpdate;
   final VoidCallback onRefresh;
+  final VoidCallback? onOpenAppUpdates;
   final VoidCallback? onClose;
 
   static Future<void> show(
     BuildContext context, {
     required Future<void> Function(AnimeUpdateItem item) onPlayUpdate,
     required VoidCallback onRefresh,
+    VoidCallback? onOpenAppUpdates,
   }) {
     return showLiquidPopover<void>(
       context: context,
@@ -32,6 +36,7 @@ class UpdateCenterPopover extends StatelessWidget {
       builder: (dialogContext) => UpdateCenterPopover(
         onPlayUpdate: onPlayUpdate,
         onRefresh: onRefresh,
+        onOpenAppUpdates: onOpenAppUpdates,
         onClose: () => Navigator.of(dialogContext).maybePop(),
       ),
     );
@@ -58,12 +63,15 @@ class UpdateCenterPopover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final service = AnimeUpdateService.instance;
+    final upstreamService = UpstreamKazumiUpdateService.instance;
     return ListenableBuilder(
-      listenable: AnimeUpdateService.instance,
+      listenable: Listenable.merge(<Listenable>[service, upstreamService]),
       builder: (context, _) {
-        final service = AnimeUpdateService.instance;
         final updates = service.updates;
         final tokens = LiquidGlassTokens.current();
+        final combinedUnread =
+            service.unreadCount + (upstreamService.hasUnreadAppUpdate ? 1 : 0);
 
         return ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 460, maxHeight: 600),
@@ -78,10 +86,26 @@ class UpdateCenterPopover extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                _buildHeader(service, tokens),
+                _buildHeader(service, combinedUnread, tokens),
                 const SizedBox(height: 14),
                 Divider(height: 1, thickness: 1, color: tokens.hairlineBorder),
                 const SizedBox(height: 14),
+                if (upstreamService.hasAnyAppUpdate) ...<Widget>[
+                  _UpstreamAppUpdateBanner(
+                    service: upstreamService,
+                    tokens: tokens,
+                    onTap: () {
+                      upstreamService.markUpdatesSeen();
+                      onClose?.call();
+                      if (onOpenAppUpdates != null) {
+                        onOpenAppUpdates!();
+                      } else {
+                        context.pushNamed('/settings/update');
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 Flexible(
                   child: updates.isEmpty
                       ? _buildEmptyState(service, tokens)
@@ -127,7 +151,11 @@ class UpdateCenterPopover extends StatelessWidget {
     );
   }
 
-  Widget _buildHeader(AnimeUpdateService service, LiquidGlassTokens tokens) {
+  Widget _buildHeader(
+    AnimeUpdateService service,
+    int combinedUnread,
+    LiquidGlassTokens tokens,
+  ) {
     return Row(
       children: <Widget>[
         Container(
@@ -146,7 +174,7 @@ class UpdateCenterPopover extends StatelessWidget {
                 size: 20,
                 color: tokens.textPrimary,
               ),
-              if (service.unreadCount > 0)
+              if (combinedUnread > 0)
                 Positioned(
                   right: 8,
                   top: 8,
@@ -178,7 +206,7 @@ class UpdateCenterPopover extends StatelessWidget {
               ),
               const SizedBox(height: 1),
               Text(
-                '${_formatCheckedAt(service.lastCheckedAt)} · 未读 ${service.unreadCount} 条',
+                '${_formatCheckedAt(service.lastCheckedAt)} · 未读 $combinedUnread 条',
                 style: TextStyle(
                   color: tokens.textMuted,
                   fontSize: 12,
@@ -476,6 +504,96 @@ class _UpdateEntryCard extends StatelessWidget {
                 style: TextStyle(
                   color: isRule ? onPrimary : tokens.textPrimary,
                   fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _UpstreamAppUpdateBanner extends StatelessWidget {
+  const _UpstreamAppUpdateBanner({
+    required this.service,
+    required this.tokens,
+    required this.onTap,
+  });
+
+  final UpstreamKazumiUpdateService service;
+  final LiquidGlassTokens tokens;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final onPrimary = tokens.isDark ? const Color(0xFF111113) : Colors.white;
+    final parts = <String>[
+      if (service.hasNewerUpstreamKernel)
+        '原版内核 ${service.latestUpstreamRelease?.version}',
+      if (service.hasNewerStudioRelease)
+        'Studio ${service.latestStudioRelease?.version}',
+      if (service.hasNewerVanillaAppUpdate)
+        '本机原版可更新',
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        color: tokens.accentEditorial.withValues(alpha: 0.08),
+        border: Border.all(
+          color: tokens.accentEditorial.withValues(alpha: 0.25),
+        ),
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(
+            Icons.system_update_alt_rounded,
+            size: 18,
+            color: tokens.accentEditorial,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  '检测到 Kazumi 内核 / 应用新版本',
+                  style: TextStyle(
+                    color: tokens.textPrimary,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  parts.join(' · '),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: tokens.textSecondary,
+                    fontSize: 11.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          LiquidDroplet(
+            onTap: onTap,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(999),
+                color: tokens.accentPrimary,
+              ),
+              child: Text(
+                '前往更新',
+                style: TextStyle(
+                  color: onPrimary,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w600,
                 ),
               ),

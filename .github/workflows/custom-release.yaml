@@ -1,12 +1,29 @@
 name: "Custom Windows Release"
 
 on:
+  workflow_call:
+    inputs:
+      custom_rev:
+        description: "Custom revision suffix (pure integer or 'auto')"
+        required: false
+        default: "auto"
+        type: string
+      publish_release:
+        description: "Publish public GitHub Release on ztmylv/Kazumi"
+        required: false
+        default: true
+        type: boolean
+      ref:
+        description: "Git ref or SHA to checkout and release"
+        required: false
+        default: ""
+        type: string
   workflow_dispatch:
     inputs:
       custom_rev:
-        description: "Custom revision suffix (pure integer, e.g. 1 -> 2.5.0.1)"
+        description: "Custom revision suffix (pure integer or 'auto', e.g. 7 -> 2.5.0.7)"
         required: true
-        default: "1"
+        default: "auto"
         type: string
       publish_release:
         description: "Publish public GitHub Release on ztmylv/Kazumi"
@@ -34,22 +51,47 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
 
       - name: Compute pure-numeric release version tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $rev = "${{ inputs.custom_rev }}".Trim()
-          if ($rev -notmatch '^\d+$') {
-            throw "custom_rev must be a pure integer (got '$rev') so Kazumi's needUpdate() parser succeeds."
-          }
+          $rawInput = "${{ inputs.custom_rev }}"
+          $revInput = if ([string]::IsNullOrWhiteSpace($rawInput)) { "auto" } else { $rawInput.Trim() }
           $pubspec = Get-Content -Raw pubspec.yaml
           if ($pubspec -notmatch '(?m)^version:\s*(\d+\.\d+\.\d+)(?:\+\d+)?\s*$') {
             throw "Failed to parse base version (X.Y.Z) from pubspec.yaml"
           }
           $baseVersion = $Matches[1]
+          if ($revInput -eq "auto") {
+            $releasesJson = gh release list --repo "$env:GITHUB_REPOSITORY" --limit 100 --json tagName
+            if ($LASTEXITCODE -ne 0) {
+              throw "Failed to query existing GitHub releases for auto revision calculation."
+            }
+            $releases = $releasesJson | ConvertFrom-Json
+            $maxRev = 0
+            $escapedBase = [regex]::Escape($baseVersion)
+            foreach ($rel in $releases) {
+              if ($rel.tagName -match "^$escapedBase\.(\d+)$") {
+                $num = [int]$Matches[1]
+                if ($num -gt $maxRev) { $maxRev = $num }
+              }
+            }
+            $rev = [string]($maxRev + 1)
+          } else {
+            if ($revInput -notmatch '^\d+$') {
+              throw "custom_rev must be a pure integer or 'auto' (got '$revInput') so Kazumi's needUpdate() parser succeeds."
+            }
+            $rev = $revInput
+          }
+          $releaseSha = (git rev-parse HEAD).Trim()
           $tag = "$baseVersion.$rev"
           echo "base_version=$baseVersion" >> $env:GITHUB_ENV
           echo "tag=$tag" >> $env:GITHUB_ENV
-          Write-Host "Release version: $tag (base=$baseVersion, rev=$rev)"
+          echo "release_sha=$releaseSha" >> $env:GITHUB_ENV
+          Write-Host "Release version: $tag (base=$baseVersion, rev=$rev, sha=$releaseSha)"
 
       - name: Enable Git longpaths
         run: git config --system core.longpaths true
@@ -128,14 +170,14 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.tag }}
-          target_commitish: ${{ github.sha }}
+          target_commitish: ${{ env.release_sha }}
           name: Kazumi Studio ${{ env.tag }}
           generate_release_notes: true
           body: |
-            Standalone **Kazumi Studio** build based on upstream Kazumi **${{ env.base_version }}** (`custom` branch, commit `${{ github.sha }}`).
+            Standalone **Kazumi Studio** build based on upstream Kazumi **${{ env.base_version }}** (`custom` branch, commit `${{ env.release_sha }}`).
 
             - **Windows Portable ZIP**: `${{ env.zip_name }}`
             - **SHA-256**: `${{ env.zip_sha256 }}`
             - Runs completely independently alongside vanilla Kazumi: dedicated `kazumi_studio.exe`, `Kazumi Studio.lnk` desktop shortcut, custom Porcelain & Ink liquid-glass icon, isolated single-instance mutex/AUMID/window class, and isolated `%APPDATA%\com.example\kazumi_custom` storage.
-            - Supports in-app one-click portable self-update via `kazumi_studio_update.exe` (note: upgrading from `2.5.0.4` or earlier requires a one-time manual unzip due to the rename from `kazumi.exe` to `kazumi_studio.exe`).
+            - Supports in-app one-click portable self-update via `kazumi_studio_update.exe` and synchronized updating of any linked local vanilla Kazumi installation.
           files: ${{ env.zip_name }}

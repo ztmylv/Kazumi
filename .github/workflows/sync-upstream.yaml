@@ -2,7 +2,7 @@ name: "Sync Upstream Kazumi"
 
 on:
   schedule:
-    - cron: "0 4 * * 1"
+    - cron: "0 */6 * * *"
   workflow_dispatch:
 
 permissions:
@@ -16,8 +16,12 @@ concurrency:
 
 jobs:
   sync-upstream:
-    name: "Sync upstream/main and open merge PR"
+    name: "Sync upstream/main and trial-merge into custom"
     runs-on: ubuntu-latest
+    outputs:
+      needs_sync: ${{ steps.sync.outputs.needs_sync }}
+      merge_status: ${{ steps.merge.outputs.merge_status }}
+      upstream_sha: ${{ steps.sync.outputs.upstream_sha }}
 
     steps:
       - name: Checkout repository
@@ -27,6 +31,7 @@ jobs:
           token: ${{ secrets.UPSTREAM_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
 
       - name: Fast-forward main to Predidit/Kazumi main
+        id: sync
         shell: bash
         run: |
           set -euo pipefail
@@ -39,6 +44,7 @@ jobs:
 
           UPSTREAM_SHA=$(git rev-parse --short upstream/main)
           echo "upstream_sha=$UPSTREAM_SHA" >> "$GITHUB_ENV"
+          echo "upstream_sha=$UPSTREAM_SHA" >> "$GITHUB_OUTPUT"
 
           git checkout -B main origin/main
           git merge --ff-only upstream/main
@@ -55,18 +61,22 @@ jobs:
             } >> "$GITHUB_ENV"
             echo "main_push_status=failed" >> "$GITHUB_ENV"
             echo "needs_sync=false" >> "$GITHUB_ENV"
+            echo "needs_sync=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
           if git merge-base --is-ancestor upstream/main origin/custom; then
             echo "custom is already up to date with upstream/main ($UPSTREAM_SHA)."
             echo "needs_sync=false" >> "$GITHUB_ENV"
+            echo "needs_sync=false" >> "$GITHUB_OUTPUT"
           else
             echo "custom is behind upstream/main ($UPSTREAM_SHA); attempting trial merge."
             echo "needs_sync=true" >> "$GITHUB_ENV"
+            echo "needs_sync=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Trial merge main into sync/upstream-main
+        id: merge
         if: ${{ env.needs_sync == 'true' }}
         shell: bash
         run: |
@@ -76,6 +86,7 @@ jobs:
             echo "Clean merge succeeded."
             if git push --force-with-lease origin sync/upstream-main 2>/tmp/push_sync.err; then
               echo "merge_status=clean" >> "$GITHUB_ENV"
+              echo "merge_status=clean" >> "$GITHUB_OUTPUT"
             else
               echo "Failed to push origin/sync/upstream-main:"
               cat /tmp/push_sync.err
@@ -85,6 +96,7 @@ jobs:
                 echo "GITHUB_ENV_EOF"
               } >> "$GITHUB_ENV"
               echo "merge_status=push_failed" >> "$GITHUB_ENV"
+              echo "merge_status=push_failed" >> "$GITHUB_OUTPUT"
             fi
           else
             CONFLICTS=$(git diff --name-only --diff-filter=U | sort)
@@ -97,6 +109,7 @@ jobs:
             } >> "$GITHUB_ENV"
             git merge --abort
             echo "merge_status=conflict" >> "$GITHUB_ENV"
+            echo "merge_status=conflict" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Create or update sync PR
@@ -112,7 +125,7 @@ jobs:
 
           - \`main\` has been fast-forwarded to \`upstream/main\`.
           - Trial merge into \`sync/upstream-main\` completed with **no conflicts**.
-          - After merging this PR into \`custom\`, run **Custom Windows Release** (\`custom-release.yaml\`) to publish a new release for in-app auto-updating.
+          - CI is running static analysis and unit tests before automatically merging into \`custom\` and publishing a new Studio release.
           EOF
           )
           EXISTING_PR=$(gh pr list --base custom --head sync/upstream-main --state open --json number --jq '.[0].number // empty')
@@ -196,3 +209,77 @@ jobs:
           else
             gh issue create --title "$TITLE" --body "$BODY"
           fi
+
+  verify-and-merge:
+    name: "Verify merged kernel and update custom"
+    needs: sync-upstream
+    if: ${{ needs.sync-upstream.outputs.needs_sync == 'true' && needs.sync-upstream.outputs.merge_status == 'clean' }}
+    runs-on: ubuntu-latest
+    outputs:
+      merged_to_custom: ${{ steps.merge_custom.outputs.merged_to_custom }}
+      merged_sha: ${{ steps.merge_custom.outputs.merged_sha }}
+
+    steps:
+      - name: Checkout merged sync branch
+        uses: actions/checkout@v4
+        with:
+          ref: sync/upstream-main
+          fetch-depth: 0
+          token: ${{ secrets.UPSTREAM_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2.16.0
+        with:
+          channel: stable
+
+      - name: Install native build tools
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build g++
+
+      - name: Get Flutter dependencies
+        run: flutter pub get
+
+      - name: Analyze Flutter project
+        run: flutter analyze --no-fatal-infos --fatal-warnings
+
+      - name: Run Flutter tests
+        run: flutter test
+
+      - name: Fast-forward custom to verified sync branch
+        id: merge_custom
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin custom
+          git checkout -B custom origin/custom
+          if git merge --ff-only origin/sync/upstream-main; then
+            MERGED_SHA=$(git rev-parse HEAD)
+            git push origin custom
+            EXISTING_PR=$(gh pr list --base custom --head sync/upstream-main --state open --json number --jq '.[0].number // empty')
+            if [ -n "$EXISTING_PR" ]; then
+              gh pr close "$EXISTING_PR" --comment "Verified by CI (\`flutter analyze\` + \`flutter test\` passed) and automatically fast-forwarded into \`custom\` (\`$MERGED_SHA\`)."
+            fi
+            git push origin --delete sync/upstream-main || true
+            echo "merged_to_custom=true" >> "$GITHUB_OUTPUT"
+            echo "merged_sha=$MERGED_SHA" >> "$GITHUB_OUTPUT"
+          else
+            echo "merged_to_custom=false" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+
+  auto-release:
+    name: "Auto-publish updated Kazumi Studio release"
+    needs: [sync-upstream, verify-and-merge]
+    if: ${{ needs.verify-and-merge.outputs.merged_to_custom == 'true' }}
+    uses: ./.github/workflows/custom-release.yaml
+    with:
+      custom_rev: "auto"
+      publish_release: true
+      ref: ${{ needs.verify-and-merge.outputs.merged_sha }}
+    secrets: inherit

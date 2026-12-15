@@ -9,6 +9,7 @@ import 'package:flutter_modular/flutter_modular.dart';
 import 'package:flutter_modular/src/navigation/modular_router_delegate.dart';
 import 'package:kazumi/custom/custom_app_identity.dart';
 import 'package:kazumi/custom/features/update_notifier/anime_update_service.dart';
+import 'package:kazumi/custom/features/upstream_update/upstream_kazumi_update_service.dart';
 import 'package:kazumi/custom/motion/liquid_motion.dart';
 import 'package:kazumi/custom/pages/custom_collect_page.dart';
 import 'package:kazumi/custom/pages/custom_popular_page.dart';
@@ -128,6 +129,12 @@ class _CustomShellState extends State<CustomShell> {
       isWindowsToastEnabled: () => CustomStorage.instance.windowsToastEnabled,
       onNewUpdates: _onNewUpdatesDetected,
     );
+    UpstreamKazumiUpdateService.instance.startPolling(
+      interval: Duration(minutes: _lastIntervalMinutes),
+      initialDelay: const Duration(seconds: 4),
+      isWindowsToastEnabled: () => CustomStorage.instance.windowsToastEnabled,
+      onNewAlert: _onUpstreamAppAlert,
+    );
 
     _initialCheckTimer = Timer(const Duration(seconds: 2), () {
       if (!mounted) return;
@@ -156,6 +163,7 @@ class _CustomShellState extends State<CustomShell> {
     _initialCheckTimer?.cancel();
     CustomStorage.instance.removeListener(_onStorageChanged);
     AnimeUpdateService.instance.stopPolling();
+    UpstreamKazumiUpdateService.instance.stopPolling();
     super.dispose();
   }
 
@@ -166,7 +174,23 @@ class _CustomShellState extends State<CustomShell> {
       AnimeUpdateService.instance.updatePollingInterval(
         Duration(minutes: nextInterval),
       );
+      UpstreamKazumiUpdateService.instance.updatePollingInterval(
+        Duration(minutes: nextInterval),
+        isWindowsToastEnabled: () => CustomStorage.instance.windowsToastEnabled,
+        onNewAlert: _onUpstreamAppAlert,
+      );
     }
+  }
+
+  void _onUpstreamAppAlert(String title, String body) {
+    if (!mounted) return;
+    DawnToastController.instance.show(
+      title,
+      body,
+      kind: DawnToastKind.update,
+      duration: const Duration(seconds: 6),
+      onTap: () => context.pushNamed('/settings/update'),
+    );
   }
 
   void _onNewUpdatesDetected(List<AnimeUpdateItem> newlyDetected) {
@@ -206,6 +230,13 @@ class _CustomShellState extends State<CustomShell> {
 
   void _triggerManualUpdateCheck() {
     unawaited(
+      UpstreamKazumiUpdateService.instance.checkNow(
+        notifyOnNew: true,
+        sendWindowsToast: CustomStorage.instance.windowsToastEnabled,
+        onNewAlert: _onUpstreamAppAlert,
+      ),
+    );
+    unawaited(
       AnimeUpdateService.instance
           .checkNow(
         collectController: _collectController,
@@ -234,6 +265,7 @@ class _CustomShellState extends State<CustomShell> {
         context,
         onPlayUpdate: _playUpdateItem,
         onRefresh: _triggerManualUpdateCheck,
+        onOpenAppUpdates: () => context.pushNamed('/settings/update'),
       ),
     );
   }
@@ -360,9 +392,16 @@ class _CustomShellState extends State<CustomShell> {
                 child: SafeArea(
                   bottom: false,
                   child: ListenableBuilder(
-                    listenable: AnimeUpdateService.instance,
+                    listenable: Listenable.merge(<Listenable>[
+                      AnimeUpdateService.instance,
+                      UpstreamKazumiUpdateService.instance,
+                    ]),
                     builder: (context, _) {
                       final unread = AnimeUpdateService.instance.unreadCount;
+                      final appUnread =
+                          UpstreamKazumiUpdateService.instance.hasUnreadAppUpdate
+                              ? 1
+                              : 0;
                       return LiquidPillNavBar(
                         scrollElevation: _scrollElevation,
                         items: <LiquidNavItem>[
@@ -389,7 +428,7 @@ class _CustomShellState extends State<CustomShell> {
                           ),
                         ],
                         activeId: activeId,
-                        unreadUpdateCount: unread,
+                        unreadUpdateCount: unread + appUnread,
                         onSelect: _selectTab,
                         onSearchTap: () => context.pushNamed('/search/'),
                         onBellTap: _openUpdateCenter,

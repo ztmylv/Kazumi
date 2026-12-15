@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 import 'package:kazumi/custom/pages/custom_local_sync_page.dart'; // [CUSTOM-UI]
 import 'package:kazumi/custom/pages/custom_settings_page.dart'; // [CUSTOM-UI]
+import 'package:kazumi/custom/pages/custom_update_settings_page.dart'; // [CUSTOM-UI]
 import 'package:kazumi/custom/storage/custom_storage.dart'; // [CUSTOM-UI]
 import 'package:kazumi/pages/about/about_module.dart';
 import 'package:kazumi/pages/download/download_page_module.dart';
@@ -59,7 +60,13 @@ final settingsModule = createModule(
               child: (context, state) => const WebDavServerPage())
           ..route(
             '/update',
-            child: (context, state) => const UpdateSettingsPage(),
+            // [CUSTOM-UI] Switch live between CustomUpdateSettingsPage and original UpdateSettingsPage
+            child: (context, state) => ListenableBuilder(
+              listenable: CustomStorage.instance,
+              builder: (context, _) => CustomStorage.instance.customUiEnabled
+                  ? const CustomUpdateSettingsPage()
+                  : const UpdateSettingsPage(),
+            ),
           )
           ..route('/storage',
               child: (context, state) => const StorageSettingsPage())
