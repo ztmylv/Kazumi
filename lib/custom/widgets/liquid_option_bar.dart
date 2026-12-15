@@ -32,9 +32,6 @@ class LiquidOptionBar extends StatefulWidget {
 
 class _LiquidOptionBarState extends State<LiquidOptionBar>
     with TickerProviderStateMixin {
-  static final _program = ui.FragmentProgram.fromAsset(
-    'assets/custom/liquid_options.frag',
-  );
   final _row = GlobalKey();
   final _snapshot = SnapshotController();
   final _scroll = ScrollController(keepScrollOffset: false);
@@ -63,7 +60,10 @@ class _LiquidOptionBarState extends State<LiquidOptionBar>
 
   Future<void> _loadShader() async {
     try {
-      final program = await _program;
+      // Flutter caches the compiled program. Each bar owns its shader uniforms.
+      final program = await ui.FragmentProgram.fromAsset(
+        'assets/custom/liquid_options.frag',
+      );
       if (!mounted) return;
       _painter.shader = program.fragmentShader();
       _snapshot.allowSnapshotting = true;

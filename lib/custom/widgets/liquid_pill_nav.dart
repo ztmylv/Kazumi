@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:kazumi/custom/motion/liquid_motion.dart';
 import 'package:kazumi/custom/theme/liquid_glass_theme.dart';
 import 'package:kazumi/custom/widgets/liquid_option_bar.dart';
+import 'package:kazumi/custom/widgets/custom_window_caption.dart';
 
 /// Navigation tab descriptor for [LiquidPillNavBar].
 @immutable
@@ -50,15 +53,24 @@ class LiquidPillNavBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = LiquidGlassTokens.current();
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-      child: Row(
-        children: <Widget>[
-          _buildSearchPill(tokens),
-          Expanded(child: Center(child: _buildCenterCapsule(tokens))),
-          _buildUtilityPill(tokens),
-        ],
-      ),
+    return Stack(
+      children: [
+        // Only empty space moves the window. Tabs keep their own drag gesture.
+        if (Platform.isWindows)
+          const Positioned.fill(
+            child: WindowDragArea(child: SizedBox.expand()),
+          ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          child: Row(
+            children: <Widget>[
+              _buildSearchPill(tokens),
+              Expanded(child: Center(child: _buildCenterCapsule(tokens))),
+              _buildUtilityPill(tokens),
+            ],
+          ),
+        ),
+      ],
     );
   }
 

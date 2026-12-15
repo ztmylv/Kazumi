@@ -1,12 +1,63 @@
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kazumi/custom/theme/liquid_glass_theme.dart';
 import 'package:kazumi/custom/widgets/liquid_option_bar.dart';
 import 'package:kazumi/custom/widgets/liquid_pill_nav.dart';
 
 void main() {
+  testWidgets('only empty navigation space drags the Windows frame', (
+    tester,
+  ) async {
+    const channel = MethodChannel('window_manager');
+    final calls = <String>[];
+    Offset? movedTo;
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      if (call.method == 'getBounds') {
+        return {'x': 20.0, 'y': 30.0, 'width': 800.0, 'height': 600.0};
+      }
+      if (call.method == 'setBounds') {
+        movedTo = Offset(call.arguments['x'], call.arguments['y']);
+      }
+      return false;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: LiquidPillNavBar(
+            items: const [
+              LiquidNavItem(id: 'a', label: '推荐'),
+              LiquidNavItem(id: 'b', label: '新番'),
+            ],
+            activeId: 'a',
+            onSelect: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final lens = tester.getRect(find.byType(LiquidOptionBar));
+    final start = lens.centerLeft - const Offset(48, 0);
+    final pointer = await tester.startGesture(start);
+    await pointer.moveBy(const Offset(45, 20));
+    await tester.pump();
+    await pointer.up();
+    await tester.pumpAndSettle();
+    expect(movedTo, const Offset(65, 50));
+    expect(calls, contains('startDragging'));
+    calls.clear();
+    await tester.drag(find.text('推荐'), const Offset(65, 0));
+    await tester.pumpAndSettle();
+    expect(calls, isNot(contains('startDragging')));
+    expect(calls, isNot(contains('setBounds')));
+  }, skip: !Platform.isWindows);
+
   testWidgets(
     'navigation lens loads, retargets during travel and supports dragging',
     (tester) async {

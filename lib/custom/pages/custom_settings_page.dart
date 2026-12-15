@@ -3,6 +3,7 @@ import 'package:flutter_modular/flutter_modular.dart';
 import 'package:kazumi/bean/settings/settings_detail_scaffold.dart';
 import 'package:kazumi/custom/motion/liquid_motion.dart';
 import 'package:kazumi/custom/theme/liquid_glass_theme.dart';
+import 'package:kazumi/custom/widgets/custom_window_caption.dart';
 import 'package:kazumi/utils/constants.dart';
 
 class _CustomSettingsCategory {
@@ -249,6 +250,7 @@ class _CustomSettingsPageState extends State<CustomSettingsPage> {
             body: SafeArea(
               child: Column(
                 children: <Widget>[
+                  CustomWindowCaption(tokens: tokens),
                   if (wide) _buildTopHeader(tokens),
                   Expanded(
                     child: Row(

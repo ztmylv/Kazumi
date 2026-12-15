@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:kazumi/custom/storage/custom_storage.dart';
 import 'package:kazumi/custom/theme/liquid_glass_theme.dart';
+import 'package:kazumi/custom/widgets/custom_window_caption.dart';
 
 /// Reactive full-window background renderer supporting Pure White / Solid,
 /// museum-grade subtle Ambient Glow, and Local Wallpaper modes.
@@ -30,7 +31,12 @@ class CustomBackgroundLayer extends StatelessWidget {
                 child: _buildBackground(storage, tokens),
               ),
             ),
-            child,
+            Column(
+              children: [
+                CustomWindowCaption(tokens: tokens),
+                Expanded(child: child),
+              ],
+            ),
           ],
         );
       },
