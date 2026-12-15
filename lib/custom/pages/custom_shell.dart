@@ -3,6 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:flutter_modular/flutter_modular.dart';
+// The custom shell renders its own tab bodies instead of a RouterOutlet.
+// Modular 7 exposes reportNestedLocation only on its delegate.
+// ignore: implementation_imports
+import 'package:flutter_modular/src/navigation/modular_router_delegate.dart';
 import 'package:kazumi/custom/features/update_notifier/anime_update_service.dart';
 import 'package:kazumi/custom/motion/liquid_motion.dart';
 import 'package:kazumi/custom/pages/custom_collect_page.dart';
@@ -95,7 +99,7 @@ class _CustomShellState extends State<CustomShell> {
   int _lastIntervalMinutes = CustomStorage.instance.updateCheckIntervalMinutes;
   Timer? _initialCheckTimer;
 
-  int _previousTabIndex = 0;
+  late int _selectedTabIndex;
   int _tabSlideDirection = 1;
   double _scrollElevation = 0.0;
 
@@ -105,7 +109,7 @@ class _CustomShellState extends State<CustomShell> {
     _collectController = inject<CollectController>();
     _historyController = inject<HistoryController>();
     _pluginsController = inject<PluginsController>();
-    _previousTabIndex = _tabIndexOf(_activeTabId);
+    _selectedTabIndex = _indexForLocation(widget.location);
 
     if (_collectController.collectibles.isEmpty) {
       _collectController.loadCollectibles();
@@ -142,14 +146,7 @@ class _CustomShellState extends State<CustomShell> {
   void didUpdateWidget(covariant CustomShell oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.location != widget.location) {
-      final nextIndex = _tabIndexOf(_activeTabId);
-      if (nextIndex != _previousTabIndex) {
-        _tabSlideDirection = nextIndex >= _previousTabIndex ? 1 : -1;
-        _previousTabIndex = nextIndex;
-      }
-      if (_scrollElevation != 0.0) {
-        _scrollElevation = 0.0;
-      }
+      _activateTab(_indexForLocation(widget.location));
     }
   }
 
@@ -253,17 +250,28 @@ class _CustomShellState extends State<CustomShell> {
     return false;
   }
 
-  String get _activeTabId {
-    final loc = widget.location;
-    if (loc.contains('/timeline')) return 'timeline';
-    if (loc.contains('/collect')) return 'collect';
-    if (loc.contains('/my')) return 'my';
-    return 'popular';
+  int _indexForLocation(String location) {
+    final segments = Uri.parse(location).pathSegments;
+    final index = _tabOrder.indexWhere(segments.contains);
+    return index < 0 ? 0 : index;
   }
 
-  int _tabIndexOf(String id) {
-    final idx = _tabOrder.indexOf(id);
-    return idx >= 0 ? idx : 0;
+  void _activateTab(int index) {
+    _tabSlideDirection = index >= _selectedTabIndex ? 1 : -1;
+    _selectedTabIndex = index;
+    _scrollElevation = 0;
+  }
+
+  void _selectTab(String id) {
+    final index = _tabOrder.indexOf(id);
+    if (index < 0 || index == _selectedTabIndex) return;
+    // Root navigate() replaces the shell and destroys the moving lens.
+    // Update the body in place and report the tab URL just like an outlet.
+    setState(() => _activateTab(index));
+    final delegate = Router.of(context).routerDelegate;
+    if (delegate is ModularRouterDelegate) {
+      delegate.reportNestedLocation(Uri.parse('/tab/$id/'));
+    }
   }
 
   Widget _buildActiveTabBody(String activeId) {
@@ -296,7 +304,7 @@ class _CustomShellState extends State<CustomShell> {
 
   @override
   Widget build(BuildContext context) {
-    final activeId = _activeTabId;
+    final activeId = _tabOrder[_selectedTabIndex];
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -381,7 +389,7 @@ class _CustomShellState extends State<CustomShell> {
                         ],
                         activeId: activeId,
                         unreadUpdateCount: unread,
-                        onSelect: (id) => context.navigate('/tab/$id/'),
+                        onSelect: _selectTab,
                         onSearchTap: () => context.pushNamed('/search/'),
                         onBellTap: _openUpdateCenter,
                         onThemeTap: () => CustomThemeStudioPopover.show(

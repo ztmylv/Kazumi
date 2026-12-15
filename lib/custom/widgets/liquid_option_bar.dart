@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
@@ -44,7 +45,7 @@ class _LiquidOptionBarState extends State<LiquidOptionBar>
     duration: const Duration(milliseconds: 140),
   );
   late final _painter = _LensPainter(_row, _position, _press);
-  bool _dragging = false;
+  int? _dragSelection;
   bool _overflow = false;
   bool _reduceMotion = false;
   int? _hover;
@@ -124,7 +125,7 @@ class _LiquidOptionBarState extends State<LiquidOptionBar>
   }
 
   void _settle() {
-    _dragging = false;
+    _dragSelection = null;
     final target = widget.selected.toDouble();
     if (_reduceMotion) {
       _position.value = target;
@@ -145,16 +146,49 @@ class _LiquidOptionBarState extends State<LiquidOptionBar>
   void _drag(DragUpdateDetails event) {
     final slots = _painter.slots;
     final x = event.localPosition.dx - _inset;
-    _dragging = true;
     for (int i = 1; i < slots.length; i++) {
       final a = slots[i - 1].center.dx;
       final b = slots[i].center.dx;
       final t = (x - a) / (b - a);
       if (t <= 1 || i == slots.length - 1) {
-        _position.value = i - 1 + t.clamp(0.0, 1.0);
+        final target = i - 1 + t.clamp(0.0, 1.0);
+        _dragSelection = target.round();
+        if (_reduceMotion) {
+          _position.value = target;
+        } else {
+          // GlassLens SPRINGS.drag keeps the lens responsive while retaining
+          // velocity for the optical stretch and the trailing droplet.
+          _position.animateWith(
+            SpringSimulation(
+              const SpringDescription(mass: 1, stiffness: 1600, damping: 80),
+              _position.value,
+              target,
+              _position.velocity,
+              snapToEnd: true,
+            ),
+          );
+        }
         return;
       }
     }
+  }
+
+  void _finishDrag(DragEndDetails details) {
+    final selection = _dragSelection;
+    _dragSelection = null;
+    final previous = widget.selected;
+    if (selection == null || selection == previous) {
+      _settle();
+      return;
+    }
+    widget.onSelect(selection);
+    // didUpdateWidget settles an accepted switch. Only spring back if the
+    // parent kept the same selection.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _dragSelection == null && previous == widget.selected) {
+        _settle();
+      }
+    });
   }
 
   @override
@@ -198,18 +232,14 @@ class _LiquidOptionBarState extends State<LiquidOptionBar>
             controller: _scroll,
             scrollDirection: Axis.horizontal,
             child: GestureDetector(
+              dragStartBehavior: DragStartBehavior.down,
               onHorizontalDragUpdate: allowDrag ? _drag : null,
               onHorizontalDragCancel: allowDrag
                   ? () {
-                      if (_dragging) _settle();
+                      if (_dragSelection != null) _settle();
                     }
                   : null,
-              onHorizontalDragEnd: allowDrag
-                  ? (_) {
-                      if (_dragging) widget.onSelect(_position.value.round());
-                      _settle();
-                    }
-                  : null,
+              onHorizontalDragEnd: allowDrag ? _finishDrag : null,
               child: Listener(
                 onPointerDown: (_) {
                   if (!_reduceMotion) _press.forward();
