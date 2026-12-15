@@ -1,8 +1,12 @@
 import 'package:flutter/services.dart' show appBuildName;
+import 'package:kazumi/custom/custom_update_config.dart'; // [CUSTOM-UI]
 
 class ApiEndpoints {
   /// 当前版本
-  static const String version = appBuildName ?? '0.0.0';
+  // [CUSTOM-UI] Prefer CI-injected CUSTOM_APP_VERSION over pubspec appBuildName
+  static const String version = customVersionOverride == ''
+      ? (appBuildName ?? '0.0.0')
+      : customVersionOverride;
 
   /// 规则API级别
   static const int apiLevel = 10;
@@ -28,8 +32,8 @@ class ApiEndpoints {
       'https://raw.gitcode.com/gh_mirrors/ka/KazumiRules/raw/main/';
 
   /// 在线升级
-  static const String latestApp =
-      'https://api.github.com/repos/Predidit/Kazumi/releases/latest';
+  // [CUSTOM-UI] Point in-app updates to custom fork Releases API
+  static const String latestApp = customLatestReleaseApi;
 
   /// Bangumi 镜像测试后端
   static const String bangumiMirrorDomain = 'https://api.kazumi.fyi';

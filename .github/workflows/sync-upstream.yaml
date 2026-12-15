@@ -1,0 +1,198 @@
+name: "Sync Upstream Kazumi"
+
+on:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync-upstream:
+    name: "Sync upstream/main and open merge PR"
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.UPSTREAM_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Fast-forward main to Predidit/Kazumi main
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git remote add upstream https://github.com/Predidit/Kazumi.git
+          git fetch upstream main
+          git fetch origin --prune
+
+          UPSTREAM_SHA=$(git rev-parse --short upstream/main)
+          echo "upstream_sha=$UPSTREAM_SHA" >> "$GITHUB_ENV"
+
+          git checkout -B main origin/main
+          git merge --ff-only upstream/main
+
+          if git push origin main 2>/tmp/push_main.err; then
+            echo "main_push_status=ok" >> "$GITHUB_ENV"
+          else
+            echo "Failed to push origin/main:"
+            cat /tmp/push_main.err
+            {
+              echo "push_error<<GITHUB_ENV_EOF"
+              printf '%s\n' "$(cat /tmp/push_main.err)"
+              echo "GITHUB_ENV_EOF"
+            } >> "$GITHUB_ENV"
+            echo "main_push_status=failed" >> "$GITHUB_ENV"
+            echo "needs_sync=false" >> "$GITHUB_ENV"
+            exit 0
+          fi
+
+          if git merge-base --is-ancestor upstream/main origin/custom; then
+            echo "custom is already up to date with upstream/main ($UPSTREAM_SHA)."
+            echo "needs_sync=false" >> "$GITHUB_ENV"
+          else
+            echo "custom is behind upstream/main ($UPSTREAM_SHA); attempting trial merge."
+            echo "needs_sync=true" >> "$GITHUB_ENV"
+          fi
+
+      - name: Trial merge main into sync/upstream-main
+        if: ${{ env.needs_sync == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git checkout -B sync/upstream-main origin/custom
+          if git merge --no-edit main; then
+            echo "Clean merge succeeded."
+            if git push --force-with-lease origin sync/upstream-main 2>/tmp/push_sync.err; then
+              echo "merge_status=clean" >> "$GITHUB_ENV"
+            else
+              echo "Failed to push origin/sync/upstream-main:"
+              cat /tmp/push_sync.err
+              {
+                echo "push_error<<GITHUB_ENV_EOF"
+                printf '%s\n' "$(cat /tmp/push_sync.err)"
+                echo "GITHUB_ENV_EOF"
+              } >> "$GITHUB_ENV"
+              echo "merge_status=push_failed" >> "$GITHUB_ENV"
+            fi
+          else
+            CONFLICTS=$(git diff --name-only --diff-filter=U | sort)
+            echo "Merge conflicts detected:"
+            echo "$CONFLICTS"
+            {
+              echo "conflict_files<<EOF"
+              echo "$CONFLICTS"
+              echo "EOF"
+            } >> "$GITHUB_ENV"
+            git merge --abort
+            echo "merge_status=conflict" >> "$GITHUB_ENV"
+          fi
+
+      - name: Create or update sync PR
+        if: ${{ env.needs_sync == 'true' && env.merge_status == 'clean' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TITLE="chore: sync upstream/main (${upstream_sha}) into custom"
+          BODY=$(cat <<EOF
+          Automated upstream sync from \`Predidit/Kazumi@main\` (\`${upstream_sha}\`).
+
+          - \`main\` has been fast-forwarded to \`upstream/main\`.
+          - Trial merge into \`sync/upstream-main\` completed with **no conflicts**.
+          - After merging this PR into \`custom\`, run **Custom Windows Release** (\`custom-release.yaml\`) to publish a new release for in-app auto-updating.
+          EOF
+          )
+          EXISTING_PR=$(gh pr list --base custom --head sync/upstream-main --state open --json number --jq '.[0].number // empty')
+          if [ -n "$EXISTING_PR" ]; then
+            gh pr edit "$EXISTING_PR" --title "$TITLE" --body "$BODY"
+          else
+            gh pr create --base custom --head sync/upstream-main --title "$TITLE" --body "$BODY"
+          fi
+
+      - name: Open or update push-permission alert issue
+        if: ${{ env.main_push_status == 'failed' || env.merge_status == 'push_failed' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TITLE="Upstream sync blocked: push rejected (${upstream_sha})"
+          SEARCH_TITLE="Upstream sync blocked: push rejected"
+          BODY=$(cat <<EOF
+          Automated sync of \`Predidit/Kazumi@main\` (\`${upstream_sha}\`) could not push changes to \`origin\`.
+
+          This usually happens when upstream commits modify \`.github/workflows/*\`, which GitHub's default \`GITHUB_TOKEN\` is not permitted to push.
+
+          ### Git push output
+          \`\`\`
+          ${push_error}
+          \`\`\`
+
+          ### Option A — Sync locally (recommended one-time sync)
+          \`\`\`powershell
+          git fetch upstream
+          git checkout main
+          git merge --ff-only upstream/main
+          git push origin main
+          git checkout custom
+          git merge main
+          git push origin custom
+          \`\`\`
+
+          ### Option B — Enable unattended workflow-file syncing
+          Add a repository secret named \`UPSTREAM_SYNC_TOKEN\` (a Personal Access Token with \`repo\` + \`workflow\` scopes, or fine-grained \`Contents: Read and write\` + \`Workflows: Read and write\`), then re-run **Sync Upstream Kazumi**.
+          EOF
+          )
+          EXISTING_ISSUE=$(gh issue list --state open --search "\"$SEARCH_TITLE\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$EXISTING_ISSUE" ]; then
+            gh issue edit "$EXISTING_ISSUE" --title "$TITLE" --body "$BODY"
+          else
+            gh issue create --title "$TITLE" --body "$BODY"
+          fi
+
+      - name: Open or update conflict alert issue
+        if: ${{ env.needs_sync == 'true' && env.merge_status == 'conflict' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TITLE="Upstream sync conflict: Predidit/Kazumi main -> custom"
+          BODY=$(cat <<EOF
+          Automated merge of \`Predidit/Kazumi@main\` (\`${upstream_sha}\`) into \`custom\` encountered merge conflicts.
+          \`main\` has been fast-forwarded cleanly; \`custom\` was left untouched.
+
+          ### Conflicting files
+          \`\`\`
+          ${conflict_files}
+          \`\`\`
+
+          ### Local resolution steps
+          \`\`\`powershell
+          git fetch origin
+          git checkout custom
+          git merge origin/main
+          # Resolve conflicts, commit, then:
+          git push origin custom
+          \`\`\`
+          EOF
+          )
+          EXISTING_ISSUE=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$EXISTING_ISSUE" ]; then
+            gh issue edit "$EXISTING_ISSUE" --body "$BODY"
+          else
+            gh issue create --title "$TITLE" --body "$BODY"
+          fi

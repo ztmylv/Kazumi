@@ -15,9 +15,9 @@
 ### 远程与分支约定
 
 - `upstream`：指向 `https://github.com/Predidit/Kazumi.git`（已禁用 push，防止误推送）。
-- `origin`：预留给你自己的私有/公开 Fork 仓库（后续可通过 `git remote add origin <你的仓库URL>` 绑定）。
+- `origin`：指向自定义 Fork 仓库 `https://github.com/ztmylv/Kazumi.git`（GitHub 默认分支为 `custom`，便于直接触发自定义 CI 与发布）。
 - `main` 分支：**严格保持纯净**，始终与 `upstream/main` 逐字节一致，**严禁在 `main` 上直接提交任何自定义修改**。
-- `custom` 分支：**主开发分支**，存放 `agent.md` 以及所有自定义 UI、主题与功能改动。
+- `custom` 分支：**主开发与发布分支**，存放 `agent.md`、自定义更新与 CI 配置以及所有自定义 UI、主题与功能改动。
 
 ### 同步上游更新的标准流程
 
@@ -84,9 +84,21 @@ flutter analyze
 
 1. `lib/app_module.dart` — 将 `indexModule` 切换为 `customIndexModule`（或按配置切换）。
 2. `lib/app_widget.dart` — 注入自定义主题构建器（如需要全局主题覆盖）。
-3. `pubspec.yaml` — 若新增自定义字体、图标或 UI 依赖，集中放在依赖区块末尾并加注释隔离。
+3. `pubspec.yaml` — 若新增自定义字体、图标或 UI 依赖，集中放在依赖区块末尾并加注释隔离（**不要修改 `version:`**，自定义版本号由 CI 通过 `--dart-define=CUSTOM_APP_VERSION` 注入）。
+4. **自定义应用内自动更新（已接入）**：
+   - `lib/custom/custom_update_config.dart` — 集中定义 `customReleaseRepo`（`ztmylv/Kazumi`）、`customLatestReleaseApi`、`customReleasesPageUrl`、`customVersionOverride` 与 `resolveCustomDownloadUrl()`（为 GitHub Releases 原生 JSON 自动合成 `https://cdn.gh-proxy.org/` 镜像链接，保证 `GitHub` 与 `镜像` 双下载源均可用，并复用 GitHub 自动计算的 `sha256` 校验）。
+   - `lib/request/config/api_endpoints.dart` — 2 处 `// [CUSTOM-UI]` 钩子：`version` 优先读取 `customVersionOverride`；`latestApp` 指向 `customLatestReleaseApi`。
+   - `lib/services/update/auto_updater.dart` — 2 处 `// [CUSTOM-UI]` 钩子：`_latestRelease()` 请求 `ApiEndpoints.latestApp`（带 `Accept: application/vnd.github+json`）；无 `html_url` 时回退到 `customReleasesPageUrl`。
+   - `lib/services/update/update_downloader.dart` — 1 处 `// [CUSTOM-UI]` 钩子：`getUpdateDownloadUrlFromAsset()` 委托给 `resolveCustomDownloadUrl()`。
 
-### E. 存储与同步兼容原则
+### E. 自定义 GitHub Actions 发布与上游同步工作流
+
+上游 `.github/workflows/release.yaml` 与 `pr.yaml` 保持零修改（并在 Fork 的 Actions 中禁用，避免缺密钥/非标准 Runner 报错）。所有自定义 CI 放在独立新文件中：
+
+- `.github/workflows/custom-release.yaml`（手动 `workflow_dispatch`）：在 `windows-latest` 上运行 `flutter analyze` + `flutter test`，自动从 `pubspec.yaml` 读取上游基础版本并拼接纯数字修订号（如 `2.5.0.1`，兼容 `lib/utils/version.dart` 的 `int.parse` 比较），通过 `--dart-define=CUSTOM_APP_VERSION` 构建便携版 `Kazumi_windows_<tag>.zip`（含 `kazumi_update.exe`），使用 `GITHUB_TOKEN` 发布到 `ztmylv/Kazumi` Releases 供另一台电脑应用内一键热更新。
+- `.github/workflows/sync-upstream.yaml`（每周定时 + 手动 `workflow_dispatch`）：自动快进同步 `origin/main` 至 `Predidit/Kazumi@main`，并在临时分支 `sync/upstream-main` 上尝试合并到 `custom`；无冲突则自动创建/更新 PR，有冲突则自动创建/更新 Issue 列出冲突文件（不破坏 `custom`）。
+
+### F. 存储与同步兼容原则
 
 - 自定义配置项若写入 Hive，使用独立前缀（如 `custom_*`）或独立 Box，**不要修改或覆盖上游 `SettingsKeys` 的已有键名与值结构**，确保与原版数据及 WebDAV 同步完全兼容。
 

@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/bean/dialog/update_available_dialog.dart';
+import 'package:kazumi/custom/custom_update_config.dart'; // [CUSTOM-UI]
 import 'package:kazumi/request/clients/download_http_client.dart';
 import 'package:kazumi/request/config/api_endpoints.dart';
 import 'package:kazumi/services/logging/logger.dart';
@@ -169,7 +170,11 @@ class AutoUpdater {
   }
 
   Future<Map<String, dynamic>> _latestRelease() async {
-    final raw = await _downloadClient.getPlain(ApiEndpoints.latestAppMirror);
+    // [CUSTOM-UI] Query custom fork's GitHub Releases API instead of upstream mirror
+    final raw = await _downloadClient.getPlain(
+      ApiEndpoints.latestApp,
+      headers: const {'Accept': 'application/vnd.github+json'},
+    );
     final data = json.decode(raw);
     if (data is! Map) {
       throw Exception('Invalid update response');
@@ -230,7 +235,8 @@ class AutoUpdater {
       if (!selectedType.downloadsInApp) {
         String releaseUrl = updateInfo.releaseNotes;
         if (releaseUrl.isEmpty) {
-          releaseUrl = ApiEndpoints.latestApp;
+          // [CUSTOM-UI] Fallback to human-readable custom releases page
+          releaseUrl = customReleasesPageUrl;
         }
         launchUrl(Uri.parse(releaseUrl), mode: LaunchMode.externalApplication);
         return;

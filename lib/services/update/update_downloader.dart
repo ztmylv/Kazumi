@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:kazumi/custom/custom_update_config.dart'; // [CUSTOM-UI]
 import 'package:kazumi/request/clients/download_http_client.dart';
 import 'package:kazumi/request/core/network_exception.dart';
 import 'package:kazumi/services/logging/logger.dart';
@@ -9,11 +10,8 @@ import 'package:kazumi/utils/crypto.dart';
 
 String getUpdateDownloadUrlFromAsset(
     Map<String, dynamic>? asset, UpdateDownloadSource source) {
-  final url = asset?[switch (source) {
-    UpdateDownloadSource.mirror => 'mirror_download_url',
-    UpdateDownloadSource.github => 'browser_download_url',
-  }];
-  return url is String ? url.trim() : '';
+  // [CUSTOM-UI] Synthesize mirror URL when GitHub API omits mirror_download_url
+  return resolveCustomDownloadUrl(asset, source);
 }
 
 class UpdateIntegrityException implements Exception {
