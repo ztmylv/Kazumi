@@ -17,14 +17,19 @@ import 'package:kazumi/plugins/plugins.dart';
 import 'package:kazumi/services/update/auto_updater.dart';
 import 'package:kazumi/services/update/update_download_source.dart';
 
-BangumiItem _makeBangumi(int id, {String name = 'Anime', String nameCn = ''}) {
+BangumiItem _makeBangumi(
+  int id, {
+  String name = 'Anime',
+  String nameCn = '',
+  String airDate = '2026-04-01',
+}) {
   return BangumiItem(
     id: id,
     type: 2,
     name: name,
     nameCn: nameCn,
     summary: '',
-    airDate: '2026-04-01',
+    airDate: airDate,
     airWeekday: 3,
     rank: 0,
     images: const {},
@@ -442,6 +447,151 @@ void main() {
         AnimeUpdateSourceKind.bangumiFallback,
       );
       expect(service.getUpdateForBangumi(303)?.latestEpisode, 4);
+    });
+
+    test('tracks only current-season calendar anime and ignores old completed anime', () async {
+      final store = <String, dynamic>{};
+      final checkedBangumiIds = <int>{};
+      final currentAnime = _makeBangumi(401, nameCn: '当季新番', airDate: '2026-04-01');
+      final twoCourAnime = _makeBangumi(402, nameCn: '跨季连播', airDate: '2026-01-05');
+      final oldUnwatched = _makeBangumi(403, nameCn: '已完结老番未看', airDate: '2024-07-01');
+      final oldPartiallyWatched = _makeBangumi(404, nameCn: '已完结老番看到一半', airDate: '2025-10-01');
+
+      final service = AnimeUpdateService.forTest(
+        readStore: (k) => store[k],
+        writeStore: (k, v) async => store[k] = v,
+        fetchCurrentSeasonIds: () async => {401, 402},
+        fetchRuleRoads: (plugin, src) async => [
+          Road(
+            name: 'Line1',
+            data: List.generate(14, (i) => 'ep${i + 1}'),
+            identifier: List.generate(14, (i) => '${i + 1}'),
+          ),
+        ],
+        fetchBangumiEpisodeStatus: (id, now) async {
+          checkedBangumiIds.add(id);
+          return const BangumiEpisodeStatus(
+            airedCount: 3,
+            totalEpisodes: 12,
+            isCompleted: false,
+          );
+        },
+        now: () => DateTime(2026, 4, 10),
+      );
+
+      final newly = await service.checkItems(
+        watchingItems: [
+          CollectedBangumi(currentAnime, DateTime(2026, 4, 1), CollectType.watching.value),
+          CollectedBangumi(twoCourAnime, DateTime(2026, 1, 5), CollectType.watching.value),
+          CollectedBangumi(oldUnwatched, DateTime(2026, 4, 1), CollectType.watching.value),
+          CollectedBangumi(oldPartiallyWatched, DateTime(2026, 1, 1), CollectType.watching.value),
+        ],
+        histories: [
+          _makeHistory(
+            bangumi: twoCourAnime,
+            adapterName: 'RuleOne',
+            episode: 13,
+            lastWatchTime: DateTime(2026, 4, 8),
+          ),
+          _makeHistory(
+            bangumi: oldPartiallyWatched,
+            adapterName: 'RuleOne',
+            episode: 5,
+            lastWatchTime: DateTime(2026, 1, 20),
+          ),
+        ],
+        plugins: [_makePlugin('RuleOne')],
+        sendWindowsToast: false,
+      );
+
+      expect(newly.map((e) => e.bangumiItem.id), unorderedEquals([401, 402]));
+      expect(checkedBangumiIds, equals({401}));
+      expect(service.getUpdateForBangumi(403), isNull);
+      expect(service.getUpdateForBangumi(404), isNull);
+    });
+
+    test('falls back to current-season airDate window when calendar is unavailable', () async {
+      final store = <String, dynamic>{};
+      final earlyPremiere = _makeBangumi(501, nameCn: '三月底提前开播春番', airDate: '2026-03-29');
+      final springAnime = _makeBangumi(502, nameCn: '四月春番', airDate: '2026-04-05');
+      final winterAnime = _makeBangumi(503, nameCn: '一月冬番', airDate: '2026-01-05');
+      final emptyAirDate = _makeBangumi(504, nameCn: '无首播日期', airDate: '');
+
+      final service = AnimeUpdateService.forTest(
+        readStore: (k) => store[k],
+        writeStore: (k, v) async => store[k] = v,
+        fetchCurrentSeasonIds: () async => null,
+        fetchBangumiEpisodeStatus: (id, now) async => const BangumiEpisodeStatus(
+          airedCount: 2,
+          totalEpisodes: 12,
+          isCompleted: false,
+        ),
+        now: () => DateTime(2026, 4, 10),
+      );
+
+      final newly = await service.checkItems(
+        watchingItems: [
+          CollectedBangumi(earlyPremiere, DateTime(2026, 4, 1), CollectType.watching.value),
+          CollectedBangumi(springAnime, DateTime(2026, 4, 5), CollectType.watching.value),
+          CollectedBangumi(winterAnime, DateTime(2026, 1, 5), CollectType.watching.value),
+          CollectedBangumi(emptyAirDate, DateTime(2026, 4, 1), CollectType.watching.value),
+        ],
+        histories: const [],
+        plugins: const [],
+        sendWindowsToast: false,
+      );
+
+      expect(newly.map((e) => e.bangumiItem.id), unorderedEquals([501, 502]));
+      expect(service.getUpdateForBangumi(503), isNull);
+      expect(service.getUpdateForBangumi(504), isNull);
+    });
+
+    test('skips unwatched completed works even if in season, but notifies watched finale', () async {
+      final store = <String, dynamic>{};
+      final unwatchedBatch = _makeBangumi(601, nameCn: '全集一次性放出未看', airDate: '2026-04-02');
+      final watchedFinale = _makeBangumi(602, nameCn: '在追当季番大结局', airDate: '2026-04-01');
+
+      final service = AnimeUpdateService.forTest(
+        readStore: (k) => store[k],
+        writeStore: (k, v) async => store[k] = v,
+        fetchCurrentSeasonIds: () async => {601, 602},
+        fetchRuleRoads: (plugin, src) async => [
+          Road(
+            name: 'Line1',
+            data: List.generate(12, (i) => 'ep${i + 1}'),
+            identifier: List.generate(12, (i) => '${i + 1}'),
+          ),
+        ],
+        fetchBangumiEpisodeStatus: (id, now) async => const BangumiEpisodeStatus(
+          airedCount: 12,
+          totalEpisodes: 12,
+          isCompleted: true,
+        ),
+        now: () => DateTime(2026, 6, 20),
+      );
+
+      final newly = await service.checkItems(
+        watchingItems: [
+          CollectedBangumi(unwatchedBatch, DateTime(2026, 4, 2), CollectType.watching.value),
+          CollectedBangumi(watchedFinale, DateTime(2026, 4, 1), CollectType.watching.value),
+        ],
+        histories: [
+          // Even if an online history placeholder exists at ep 0 or none exists, unwatched completed is skipped.
+          _makeHistory(
+            bangumi: watchedFinale,
+            adapterName: 'RuleOne',
+            episode: 11,
+            lastWatchTime: DateTime(2026, 6, 13),
+          ),
+        ],
+        plugins: [_makePlugin('RuleOne')],
+        sendWindowsToast: false,
+      );
+
+      expect(newly.length, 1);
+      expect(newly.first.bangumiItem.id, 602);
+      expect(newly.first.latestEpisode, 12);
+      expect(service.getUpdateForBangumi(601), isNull);
     });
   });
 

@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kazumi/custom/storage/custom_storage.dart';
 import 'package:kazumi/custom/theme/liquid_glass_theme.dart';
 import 'package:kazumi/custom/widgets/liquid_option_bar.dart';
 import 'package:kazumi/custom/widgets/liquid_pill_nav.dart';
@@ -147,5 +148,44 @@ void main() {
     expect(index, 11);
     expect(tester.binding.transientCallbackCount, 0);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('renders pure-white liquid glass option bar in light and dark modes', (
+    tester,
+  ) async {
+    for (final isDark in [false, true]) {
+      final tokens = LiquidGlassTokens.resolve(
+        isDarkMode: isDark,
+        solidColorValue: isDark
+            ? CustomStorage.defaultDarkSolidColor
+            : CustomStorage.defaultLightSolidColor,
+        bgMode: CustomBgMode.solid,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: LiquidOptionBar(
+                tokens: tokens,
+                navigation: true,
+                selected: 1,
+                labels: const [
+                  Text('推荐'),
+                  Text('新番'),
+                  Text('追番'),
+                  Text('我的'),
+                ],
+                onSelect: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.runAsync(
+        () => ui.FragmentProgram.fromAsset('assets/custom/liquid_options.frag'),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
   });
 }

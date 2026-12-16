@@ -300,7 +300,7 @@ class UpdateCenterPopover extends StatelessWidget {
             DawnOrbitLoader(size: 38, color: tokens.accentPrimary),
             const SizedBox(height: 14),
             Text(
-              '正在检测在追番剧最新剧集…',
+              '正在检测当季在追新番最新剧集…',
               style: TextStyle(
                 color: tokens.textSecondary,
                 fontSize: 13.5,
@@ -324,7 +324,7 @@ class UpdateCenterPopover extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              '所有在追番剧均已是最新进度',
+              '所有当季在追新番均已是最新进度',
               style: TextStyle(
                 color: tokens.textPrimary,
                 fontSize: 14,
@@ -333,7 +333,7 @@ class UpdateCenterPopover extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              '系统将按设定周期自动检测绑定规则源与 Bangumi 放送',
+              '仅追踪当季在追新番（自动忽略已完结未看作品），按设定周期检测规则源与 Bangumi 放送',
               textAlign: TextAlign.center,
               style: TextStyle(color: tokens.textMuted, fontSize: 12),
             ),

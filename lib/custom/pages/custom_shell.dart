@@ -250,7 +250,7 @@ class _CustomShellState extends State<CustomShell> {
         if (newlyDetected.isEmpty) {
           DawnToastController.instance.show(
             '检测完成',
-            '当前共有 ${AnimeUpdateService.instance.updates.length} 部在追番剧有新集数',
+            '当前共有 ${AnimeUpdateService.instance.updates.length} 部当季在追新番有新集数',
             kind: DawnToastKind.success,
           );
         }

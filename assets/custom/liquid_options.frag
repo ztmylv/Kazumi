@@ -30,8 +30,8 @@ void main() {
   vec2 pos = FlutterFragCoord().xy;
   vec2 p = pos - uCenter;
   float dist = bodyShape(p);
-  float shadow = 1.0 - smoothstep(-2.0, 6.0, bodyShape(p - vec2(0.0, 2.0)));
-  vec4 glass = vec4(0.02, 0.04, 0.10, 1.0) * shadow * mix(0.19, 0.48, uDark);
+  float shadow = 1.0 - smoothstep(-1.5, 6.5, bodyShape(p - vec2(0.0, 2.0)));
+  vec4 glass = vec4(0.0, 0.0, 0.0, 1.0) * shadow * mix(0.11, 0.44, uDark);
   vec2 at = pos;
   if (dist < uPixel) {
     vec2 dx = vec2(0.45, 0.0);
@@ -55,13 +55,23 @@ void main() {
     float hx = (dist + bevel * 0.45) / (bevel * 0.26);
     float ring = exp(-hx * hx);
     float ny = p.y / uHalf.y;
-    vec3 tint = mix(vec3(0.84, 0.91, 1.0), vec3(0.34, 0.44, 0.60), uDark);
-    tint += (1.0 - smoothstep(-0.9, 0.4, ny)) * vec3(0.15, 0.12, 0.10);
-    tint -= edge * 0.19 + ring * (0.025 + 0.055 * away);
-    tint += (rimLine * aimed + pow(edge, 6.0) * facing * 0.45) * 0.84;
-    tint += vec3(0.27, 0.21, 0.14) * smoothstep(0.62, 1.0, ny);
-    float alpha = mix(0.67, 0.44, uTravel) + edge * 0.31;
-    glass = mix(glass, vec4(clamp(tint, 0.0, 1.0) * alpha, alpha), mask);
+    float baseLum = mix(0.97, 0.26, uDark);
+    float topSheen = (1.0 - smoothstep(-0.9, 0.35, ny)) * mix(0.03, 0.10, uDark);
+    float bevelShade = edge * mix(0.105, 0.08, uDark)
+                     + ring * (mix(0.018, 0.025, uDark) + mix(0.042, 0.045, uDark) * away);
+    float specular = (rimLine * aimed + pow(edge, 6.0) * facing * 0.50) * mix(0.62, 0.58, uDark);
+    float caustic = smoothstep(0.58, 1.0, ny) * mix(0.08, 0.10, uDark);
+    float outerHairline = (1.0 - smoothstep(0.0, rimW * 1.4, abs(dist + rimW * 0.4)))
+                        * mix(0.075, 0.0, uDark);
+    float lum = clamp(baseLum + topSheen - bevelShade + specular + caustic - outerHairline, 0.0, 1.0);
+    vec3 tint = vec3(lum);
+    float alpha = clamp(
+      mix(mix(0.76, 0.52, uTravel), mix(0.56, 0.38, uTravel), uDark)
+        + edge * mix(0.20, 0.26, uDark),
+      0.0,
+      1.0
+    );
+    glass = mix(glass, vec4(tint * alpha, alpha), mask);
   }
   vec4 label = texture(uLabels, at / uTextureSize);
   fragColor = label + glass * (1.0 - label.a);

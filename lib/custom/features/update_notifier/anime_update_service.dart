@@ -14,9 +14,11 @@ import 'package:kazumi/pages/collect/collect_controller.dart';
 import 'package:kazumi/pages/history/history_controller.dart';
 import 'package:kazumi/plugins/plugins.dart';
 import 'package:kazumi/plugins/plugins_controller.dart';
+import 'package:kazumi/request/apis/bangumi_api.dart';
 import 'package:kazumi/request/clients/bangumi_client.dart';
 import 'package:kazumi/request/config/api_endpoints.dart';
 import 'package:kazumi/services/logging/logger.dart';
+import 'package:kazumi/utils/anime_season.dart';
 
 const String _customBoxName = 'custom_ui_box';
 const String _notifiedMapKey = 'update_notified_map';
@@ -32,6 +34,25 @@ typedef RuleRoadsFetcher = Future<List<Road>> Function(
   String src,
 );
 typedef BangumiAiredEpisodeCountFetcher = Future<int> Function(
+  int bangumiId,
+  DateTime now,
+);
+typedef CurrentSeasonIdsFetcher = Future<Set<int>?> Function();
+
+/// Episode airing & completion snapshot for a Bangumi subject.
+class BangumiEpisodeStatus {
+  const BangumiEpisodeStatus({
+    required this.airedCount,
+    required this.totalEpisodes,
+    required this.isCompleted,
+  });
+
+  final int airedCount;
+  final int totalEpisodes;
+  final bool isCompleted;
+}
+
+typedef BangumiEpisodeStatusFetcher = Future<BangumiEpisodeStatus> Function(
   int bangumiId,
   DateTime now,
 );
@@ -97,7 +118,8 @@ class AnimeUpdateService extends ChangeNotifier {
         _readStore = _defaultReadStore,
         _writeStore = _defaultWriteStore,
         _fetchRuleRoads = _defaultFetchRuleRoads,
-        _fetchBangumiAiredCount = _defaultFetchBangumiAiredCount,
+        _fetchCurrentSeasonIds = _defaultFetchCurrentSeasonIds,
+        _fetchBangumiEpisodeStatus = _defaultFetchBangumiEpisodeStatus,
         _showToast = WindowsToastService.show,
         _now = DateTime.now;
 
@@ -107,6 +129,8 @@ class AnimeUpdateService extends ChangeNotifier {
     CustomStoreReader? readStore,
     CustomStoreWriter? writeStore,
     RuleRoadsFetcher? fetchRuleRoads,
+    CurrentSeasonIdsFetcher? fetchCurrentSeasonIds,
+    BangumiEpisodeStatusFetcher? fetchBangumiEpisodeStatus,
     BangumiAiredEpisodeCountFetcher? fetchBangumiAiredCount,
     AnimeToastSender? showToast,
     DateTime Function()? now,
@@ -115,8 +139,18 @@ class AnimeUpdateService extends ChangeNotifier {
         _readStore = readStore ?? _noopReadStore,
         _writeStore = writeStore ?? _noopWriteStore,
         _fetchRuleRoads = fetchRuleRoads ?? _defaultFetchRuleRoads,
-        _fetchBangumiAiredCount =
-            fetchBangumiAiredCount ?? _defaultFetchBangumiAiredCount,
+        _fetchCurrentSeasonIds = fetchCurrentSeasonIds ?? _noopCurrentSeasonIds,
+        _fetchBangumiEpisodeStatus = fetchBangumiEpisodeStatus ??
+            (fetchBangumiAiredCount != null
+                ? (id, current) async {
+                    final count = await fetchBangumiAiredCount(id, current);
+                    return BangumiEpisodeStatus(
+                      airedCount: count,
+                      totalEpisodes: count + 1,
+                      isCompleted: false,
+                    );
+                  }
+                : _defaultFetchBangumiEpisodeStatus),
         _showToast = showToast ?? _noopToast,
         _now = now ?? DateTime.now;
 
@@ -124,17 +158,21 @@ class AnimeUpdateService extends ChangeNotifier {
 
   static const int _maxConcurrency = 2;
   static const Duration _perAnimeTimeout = Duration(seconds: 12);
+  static const Duration _seasonCacheTtl = Duration(minutes: 30);
 
   final CustomWatchRecordService _watchRecordService;
   final CustomStoreReader _readStore;
   final CustomStoreWriter _writeStore;
   final RuleRoadsFetcher _fetchRuleRoads;
-  final BangumiAiredEpisodeCountFetcher _fetchBangumiAiredCount;
+  final CurrentSeasonIdsFetcher _fetchCurrentSeasonIds;
+  final BangumiEpisodeStatusFetcher _fetchBangumiEpisodeStatus;
   final AnimeToastSender _showToast;
   final DateTime Function() _now;
 
   bool _isChecking = false;
   DateTime? _lastCheckedAt;
+  Set<int>? _cachedSeasonIds;
+  DateTime? _cachedSeasonFetchedAt;
   final List<AnimeUpdateItem> _updates = [];
 
   Timer? _pollingTimer;
@@ -258,6 +296,16 @@ class AnimeUpdateService extends ChangeNotifier {
 
     try {
       final now = _now();
+      final currentSeasonIds = await _resolveCurrentSeasonIds(now);
+      final eligibleItems = watchingItems
+          .where(
+            (entry) => isCurrentSeasonTarget(
+              entry.bangumiItem,
+              currentSeasonIds: currentSeasonIds,
+              now: now,
+            ),
+          )
+          .toList();
       final notifiedMap = _readIntMap(_notifiedMapKey);
       final readMap = _readIntMap(_readMapKey);
 
@@ -271,11 +319,11 @@ class AnimeUpdateService extends ChangeNotifier {
       Future<void> worker() async {
         while (true) {
           final index = nextIndex;
-          if (index >= watchingItems.length) {
+          if (index >= eligibleItems.length) {
             return;
           }
           nextIndex = index + 1;
-          final entry = watchingItems[index];
+          final entry = eligibleItems[index];
           try {
             final item = await _checkSingleAnime(
               bangumiItem: entry.bangumiItem,
@@ -296,8 +344,8 @@ class AnimeUpdateService extends ChangeNotifier {
         }
       }
 
-      if (watchingItems.isNotEmpty) {
-        final workerCount = math.min(_maxConcurrency, watchingItems.length);
+      if (eligibleItems.isNotEmpty) {
+        final workerCount = math.min(_maxConcurrency, eligibleItems.length);
         await Future.wait(List.generate(workerCount, (_) => worker()));
       }
 
@@ -397,8 +445,10 @@ class AnimeUpdateService extends ChangeNotifier {
     final watchedEpisode = latestAny?.episodeNumber ?? 0;
     final onlineHistory = _findLatestOnlineHistory(bangumiItem.id, histories);
 
-    // 1. Priority: bound online rule source.
-    if (onlineHistory != null && onlineHistory.lastSrc.isNotEmpty) {
+    // 1. Priority: bound online rule source (only when the user has already started watching).
+    if (watchedEpisode > 0 &&
+        onlineHistory != null &&
+        onlineHistory.lastSrc.isNotEmpty) {
       final plugin = pluginsByKey[pluginNameKey(onlineHistory.adapterName)];
       if (plugin != null && !plugin.antiCrawlerConfig.enabled) {
         try {
@@ -437,16 +487,19 @@ class AnimeUpdateService extends ChangeNotifier {
       }
     }
 
-    // 2. Fallback: Bangumi aired main episodes count.
+    // 2. Fallback: Bangumi aired main episodes & completion check.
     try {
-      final airedCount = await _fetchBangumiAiredCount(bangumiItem.id, now)
+      final status = await _fetchBangumiEpisodeStatus(bangumiItem.id, now)
           .timeout(_perAnimeTimeout);
-      if (airedCount > watchedEpisode) {
+      if (watchedEpisode == 0 && status.isCompleted) {
+        return null;
+      }
+      if (status.airedCount > watchedEpisode) {
         final isRead =
-            (readMap[bangumiItem.id.toString()] ?? 0) >= airedCount;
+            (readMap[bangumiItem.id.toString()] ?? 0) >= status.airedCount;
         return AnimeUpdateItem(
           bangumiItem: bangumiItem,
-          latestEpisode: airedCount,
+          latestEpisode: status.airedCount,
           watchedEpisode: watchedEpisode,
           sourceKind: AnimeUpdateSourceKind.bangumiFallback,
           pluginName: onlineHistory?.adapterName,
@@ -462,6 +515,68 @@ class AnimeUpdateService extends ChangeNotifier {
       );
     }
 
+    return null;
+  }
+
+  /// Returns true if [airDate] falls within the current seasonal airing window
+  /// (including up to 14 days prior to the quarter start for early premieres).
+  @visibleForTesting
+  static bool isAirDateInCurrentSeason(String airDate, DateTime now) {
+    final trimmed = airDate.trim();
+    if (trimmed.isEmpty) {
+      return false;
+    }
+    var parsed = DateTime.tryParse(trimmed);
+    if (parsed == null && trimmed.length == 7) {
+      parsed = DateTime.tryParse('$trimmed-01');
+    }
+    if (parsed == null) {
+      return false;
+    }
+    final seasonIndex = (now.month - 1) ~/ 3;
+    final seasonStartMonth = seasonIndex * 3 + 1;
+    final seasonStart = DateTime(now.year, seasonStartMonth, 1);
+    final seasonEnd = DateTime(now.year, seasonStartMonth + 3, 0, 23, 59, 59);
+    final windowStart = seasonStart.subtract(const Duration(days: 14));
+    return !parsed.isBefore(windowStart) && !parsed.isAfter(seasonEnd);
+  }
+
+  /// Returns true when [item] belongs to the current airing season calendar,
+  /// falling back to [isAirDateInCurrentSeason] if the calendar is unavailable.
+  @visibleForTesting
+  static bool isCurrentSeasonTarget(
+    BangumiItem item, {
+    required Set<int>? currentSeasonIds,
+    required DateTime now,
+  }) {
+    if (currentSeasonIds != null && currentSeasonIds.isNotEmpty) {
+      return currentSeasonIds.contains(item.id);
+    }
+    return isAirDateInCurrentSeason(item.airDate, now);
+  }
+
+  Future<Set<int>?> _resolveCurrentSeasonIds(DateTime now) async {
+    final cached = _cachedSeasonIds;
+    final fetchedAt = _cachedSeasonFetchedAt;
+    if (cached != null &&
+        fetchedAt != null &&
+        now.difference(fetchedAt).abs() < _seasonCacheTtl &&
+        isSameSeason(fetchedAt, now)) {
+      return cached;
+    }
+    try {
+      final ids = await _fetchCurrentSeasonIds().timeout(_perAnimeTimeout);
+      if (ids != null && ids.isNotEmpty) {
+        _cachedSeasonIds = ids;
+        _cachedSeasonFetchedAt = now;
+        return ids;
+      }
+    } catch (e) {
+      KazumiLogger().w(
+        'AnimeUpdateService: failed to load current-season calendar',
+        error: e,
+      );
+    }
     return null;
   }
 
@@ -553,14 +668,31 @@ class AnimeUpdateService extends ChangeNotifier {
     return plugin.queryChapterRoads(src);
   }
 
-  static Future<int> _defaultFetchBangumiAiredCount(
+  static Future<Set<int>?> _defaultFetchCurrentSeasonIds() async {
+    final calendar = await BangumiApi.getCalendar();
+    final ids = <int>{};
+    for (final day in calendar) {
+      for (final item in day) {
+        ids.add(item.id);
+      }
+    }
+    return ids.isEmpty ? null : ids;
+  }
+
+  static Future<Set<int>?> _noopCurrentSeasonIds() async => null;
+
+  static Future<BangumiEpisodeStatus> _defaultFetchBangumiEpisodeStatus(
     int bangumiId,
     DateTime now,
   ) async {
     const limit = 100;
     var offset = 0;
     int? total;
+    var seenMainEpisodes = 0;
     var airedCount = 0;
+    var hasFutureOrUnscheduled = false;
+    DateTime? firstAirDate;
+    DateTime? latestAirDate;
     final cutoff = DateTime(now.year, now.month, now.day, 23, 59, 59);
 
     do {
@@ -589,18 +721,49 @@ class AnimeUpdateService extends ChangeNotifier {
         if (type is int && type != 0) {
           continue;
         }
+        seenMainEpisodes++;
         final airdateRaw = rawItem['airdate'];
         if (airdateRaw is! String || airdateRaw.trim().isEmpty) {
+          hasFutureOrUnscheduled = true;
           continue;
         }
         final parsed = DateTime.tryParse(airdateRaw.trim());
-        if (parsed != null && !parsed.isAfter(cutoff)) {
-          airedCount++;
+        if (parsed == null) {
+          hasFutureOrUnscheduled = true;
+          continue;
+        }
+        if (parsed.isAfter(cutoff)) {
+          hasFutureOrUnscheduled = true;
+          continue;
+        }
+        airedCount++;
+        if (firstAirDate == null || parsed.isBefore(firstAirDate)) {
+          firstAirDate = parsed;
+        }
+        if (latestAirDate == null || parsed.isAfter(latestAirDate)) {
+          latestAirDate = parsed;
         }
       }
       offset += data.length;
     } while (total == null || offset < total);
 
-    return airedCount;
+    final totalEpisodes = math.max(seenMainEpisodes, total ?? 0);
+    final allAired = totalEpisodes > 0 &&
+        airedCount >= totalEpisodes &&
+        !hasFutureOrUnscheduled;
+    final endedOverTwoWeeksAgo = latestAirDate != null &&
+        now.difference(latestAirDate) > const Duration(days: 14);
+    final batchDroppedSameDay = totalEpisodes >= 6 &&
+        firstAirDate != null &&
+        latestAirDate != null &&
+        firstAirDate == latestAirDate;
+    final isCompleted = allAired &&
+        (totalEpisodes >= 10 || endedOverTwoWeeksAgo || batchDroppedSameDay);
+
+    return BangumiEpisodeStatus(
+      airedCount: airedCount,
+      totalEpisodes: totalEpisodes,
+      isCompleted: isCompleted,
+    );
   }
 }

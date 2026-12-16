@@ -435,9 +435,31 @@ class _LensPainter extends SnapshotPainter {
     PaintingContextCallback painter,
   ) {
     final lens = _lens(size).shift(offset);
+    final rrect = RRect.fromRectAndRadius(
+      lens,
+      Radius.circular(lens.height / 2),
+    );
     context.canvas.drawRRect(
-      RRect.fromRectAndRadius(lens, Radius.circular(lens.height / 2)),
-      Paint()..color = dark ? const Color(0x9939638A) : const Color(0xAAAFD5FF),
+      rrect.shift(const Offset(0, 1.5)),
+      Paint()
+        ..color = Colors.black.withValues(alpha: dark ? 0.34 : 0.08)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+    );
+    context.canvas.drawRRect(
+      rrect,
+      Paint()
+        ..color = dark
+            ? Colors.white.withValues(alpha: 0.16)
+            : Colors.white.withValues(alpha: 0.92),
+    );
+    context.canvas.drawRRect(
+      rrect.deflate(0.5),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0
+        ..color = dark
+            ? Colors.white.withValues(alpha: 0.22)
+            : Colors.black.withValues(alpha: 0.08),
     );
     painter(context, offset);
   }
