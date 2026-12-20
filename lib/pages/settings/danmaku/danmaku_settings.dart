@@ -3,6 +3,7 @@ import 'package:flutter_modular/flutter_modular.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/bean/settings/settings_detail_scaffold.dart';
 import 'package:kazumi/bean/settings/settings_list.dart';
+import 'package:kazumi/custom/features/danmaku/custom_danmaku_source_config.dart'; // [CUSTOM-UI]
 import 'package:kazumi/pages/settings/danmaku/danmaku_ch_convert_tile.dart';
 import 'package:kazumi/services/storage/storage.dart';
 
@@ -160,6 +161,20 @@ class _DanmakuSettingsPageState extends State<DanmakuSettingsPage> {
           SettingsSection(
             title: Text('弹幕来源'),
             tiles: [
+              // [CUSTOM-UI] In-app custom danmaku server & API credentials entry
+              ListenableBuilder(
+                listenable: CustomDanmakuSourceConfig.instance,
+                builder: (context, _) => SettingsTile(
+                  leading: Icons.cloud_sync_rounded,
+                  title: const Text('弹幕接口源与凭证'),
+                  description: Text(
+                    CustomDanmakuSourceConfig.instance.statusSummary,
+                  ),
+                  onPressed: (_) {
+                    context.pushNamed('/settings/danmaku/source');
+                  },
+                ),
+              ),
               SettingsTile.switchTile(
                 leading: Icons.live_tv_rounded,
                 onToggle: (value) async {

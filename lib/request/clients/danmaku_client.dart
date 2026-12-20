@@ -1,9 +1,8 @@
 import 'package:dio/dio.dart';
+import 'package:kazumi/custom/features/danmaku/custom_danmaku_source_config.dart'; // [CUSTOM-UI]
 import 'package:kazumi/request/core/dio_factory.dart';
 import 'package:kazumi/request/core/network_error_mapper.dart';
-import 'package:kazumi/utils/dandan_credentials.dart';
 import 'package:kazumi/utils/http_headers.dart';
-import 'package:kazumi/utils/crypto.dart';
 
 class DanmakuClient {
   DanmakuClient._();
@@ -14,17 +13,21 @@ class DanmakuClient {
     String url, {
     Map<String, dynamic>? queryParameters,
     Map<String, dynamic> headers = const {},
+    Map<String, dynamic>? authHeadersOverride, // [CUSTOM-UI]
     CancelToken? cancelToken,
   }) async {
     final timestamp = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final uri = Uri.parse(url);
+    // [CUSTOM-UI] Support custom danmaku servers and in-app API credentials.
+    final authHeaders = authHeadersOverride ??
+        CustomDanmakuSourceConfig.instance.buildAuthHeaders(
+          path: uri.path,
+          timestamp: timestamp,
+        );
     final requestHeaders = <String, dynamic>{
       'user-agent': getRandomUA(),
       'referer': '',
-      'X-Auth': 1,
-      'X-AppId': dandanCredentials['id'],
-      'X-Timestamp': timestamp,
-      'X-Signature': generateDandanSignature(uri.path, timestamp),
+      ...authHeaders,
       ...headers,
     };
 

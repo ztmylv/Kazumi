@@ -4,6 +4,7 @@ import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_modular/flutter_modular.dart'; // [CUSTOM-UI]
 import 'package:kazumi/bean/dialog/adaptive_bottom_sheet.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/bean/dialog/material_bottom_sheet.dart';
@@ -13,6 +14,7 @@ import 'package:kazumi/bean/widget/loading_indicator.dart';
 import 'package:kazumi/bean/widget/side_panel_transition.dart';
 import 'package:kazumi/bean/widget/split_list_row.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
+import 'package:kazumi/custom/features/danmaku/custom_danmaku_source_config.dart'; // [CUSTOM-UI]
 import 'package:kazumi/modules/danmaku/danmaku_episode_response.dart';
 import 'package:kazumi/modules/danmaku/danmaku_search_response.dart';
 import 'package:kazumi/pages/player/controller/player_danmaku_controller.dart';
@@ -171,7 +173,10 @@ class _DanmakuSourceSheetState extends State<_DanmakuSourceSheet> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = '搜索失败';
+        // [CUSTOM-UI] Surface actionable message when official creds are missing.
+        _error = error is DanmakuCredentialsMissingException
+            ? error.message
+            : '搜索失败';
       });
     }
   }
@@ -392,6 +397,47 @@ class _DanmakuSourceSheetState extends State<_DanmakuSourceSheet> {
                   Text(_error!, style: TextStyle(color: colors.error)),
                   const SizedBox(height: 12),
                 ],
+                // [CUSTOM-UI] Guide users to configure custom danmaku source/credentials.
+                if (CustomDanmakuSourceConfig
+                    .instance.isOfficialMissingCredentials) ...[
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    margin: const EdgeInsets.only(bottom: 14),
+                    decoration: BoxDecoration(
+                      color: colors.errorContainer.withValues(alpha: 0.45),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: colors.error.withValues(alpha: 0.25),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '尚未配置弹幕接口源或 API 凭证',
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '当前构建未内置官方弹弹play 密钥，可填入自定义弹幕服务器地址或个人 AppId / AppSecret。',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 10),
+                        FilledButton.tonalIcon(
+                          onPressed: () {
+                            KazumiDialog.dismiss(context: context);
+                            context.pushNamed('/settings/danmaku/source');
+                          },
+                          icon: const Icon(Icons.cloud_sync_rounded, size: 18),
+                          label: const Text('去配置弹幕源'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 if (_recentKeywords.isNotEmpty) ...[
                   Text(
                     '最近搜索',
@@ -454,6 +500,16 @@ class _DanmakuSourceSheetState extends State<_DanmakuSourceSheet> {
         icon: Icons.search_off,
         title: _error!,
         actions: [
+          // [CUSTOM-UI] Quick shortcut to configure missing danmaku source.
+          if (CustomDanmakuSourceConfig.instance.isOfficialMissingCredentials)
+            StateActionButton(
+              onPressed: () {
+                KazumiDialog.dismiss(context: context);
+                context.pushNamed('/settings/danmaku/source');
+              },
+              icon: Icons.cloud_sync_rounded,
+              text: '配置弹幕源',
+            ),
           StateActionButton.tonal(onPressed: _goBack, text: '返回搜索'),
         ],
       );
