@@ -14,6 +14,9 @@ concurrency:
   group: sync-upstream
   cancel-in-progress: false
 
+env:
+  GH_REPO: ${{ github.repository }}
+
 jobs:
   sync-upstream:
     name: "Sync upstream/main and trial-merge into custom"
