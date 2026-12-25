@@ -141,58 +141,321 @@ void main() {
   });
 
   group('VanillaKazumiAppUpdater.applyPortableZipToDir', () {
-    test('atomically swaps binaries, preserves user files, and cleans up zip', () async {
-      final temp = await Directory.systemTemp.createTemp('kazumi_apply_ok_');
+    test(
+      'atomically swaps binaries, preserves user files, and cleans up zip',
+      () async {
+        final temp = await Directory.systemTemp.createTemp('kazumi_apply_ok_');
+        addTearDown(() async {
+          if (await temp.exists()) await temp.delete(recursive: true);
+        });
+
+        final appDir = Directory(p.join(temp.path, 'Kazumi'))..createSync();
+        await File(p.join(appDir.path, 'kazumi.exe')).writeAsString('old-exe');
+        await File(p.join(appDir.path, 'flutter_windows.dll'))
+            .writeAsString('old-dll');
+        await Directory(p.join(appDir.path, 'data')).create(recursive: true);
+        await File(p.join(appDir.path, 'data', 'app.so'))
+            .writeAsString('old-so');
+        await File(p.join(appDir.path, 'notes.txt')).writeAsString('keep-me');
+        await File(p.join(appDir.path, 'data', 'user-note.txt'))
+            .writeAsString('nested-user-file');
+        await Directory(p.join(appDir.path, 'data', 'preferences')).create();
+        await File(p.join(appDir.path, 'data', 'preferences', 'config.json'))
+            .writeAsString('user-config');
+        await File(p.join(appDir.path, 'data', 'unchanged.txt'))
+            .writeAsString('same-content');
+
+        final zipPath = p.join(temp.path, 'Kazumi_windows_2.5.1.zip');
+        await _writeZip(zipPath, {
+          'kazumi.exe': 'new-exe'.codeUnits,
+          'flutter_windows.dll': 'new-dll'.codeUnits,
+          'data/app.so': 'new-so'.codeUnits,
+          'data/unchanged.txt': 'same-content'.codeUnits,
+          'data/preferences/default.json': 'new-default'.codeUnits,
+        });
+
+        await VanillaKazumiAppUpdater.applyPortableZipToDir(
+          zipPath: zipPath,
+          targetAppDir: appDir.path,
+          selfExeDirOverride: p.join(temp.path, 'KazumiStudio'),
+          isRunningCheck: (_) async => false,
+        );
+
+        expect(
+          await File(p.join(appDir.path, 'kazumi.exe')).readAsString(),
+          'new-exe',
+        );
+        expect(
+          await File(p.join(appDir.path, 'flutter_windows.dll')).readAsString(),
+          'new-dll',
+        );
+        expect(
+          await File(p.join(appDir.path, 'data', 'app.so')).readAsString(),
+          'new-so',
+        );
+        expect(
+          await File(p.join(appDir.path, 'notes.txt')).readAsString(),
+          'keep-me',
+        );
+        expect(
+          await File(p.join(appDir.path, 'data', 'user-note.txt'))
+              .readAsString(),
+          'nested-user-file',
+        );
+        expect(
+          await File(p.join(appDir.path, 'data', 'preferences', 'config.json'))
+              .readAsString(),
+          'user-config',
+        );
+        expect(
+          await File(p.join(appDir.path, 'data', 'preferences', 'default.json'))
+              .readAsString(),
+          'new-default',
+        );
+        expect(await File(zipPath).exists(), isFalse);
+        final leftovers = temp
+            .listSync()
+            .where((e) => p.basename(e.path).contains('.studio-sync-'))
+            .toList();
+        expect(leftovers, isEmpty);
+      },
+    );
+
+    test('keeps conflicting user files in a full recovery backup', () async {
+      final temp = await Directory.systemTemp.createTemp('kazumi_conflict_');
       addTearDown(() async {
         if (await temp.exists()) await temp.delete(recursive: true);
       });
-
       final appDir = Directory(p.join(temp.path, 'Kazumi'))..createSync();
       await File(p.join(appDir.path, 'kazumi.exe')).writeAsString('old-exe');
       await File(p.join(appDir.path, 'flutter_windows.dll'))
           .writeAsString('old-dll');
-      await Directory(p.join(appDir.path, 'data')).create(recursive: true);
-      await File(p.join(appDir.path, 'data', 'app.so'))
-          .writeAsString('old-so');
-      await File(p.join(appDir.path, 'notes.txt')).writeAsString('keep-me');
+      await Directory(p.join(appDir.path, 'data')).create();
+      await File(p.join(appDir.path, 'data', 'app.so')).writeAsString('old-so');
+      await File(p.join(appDir.path, 'data', 'settings.json'))
+          .writeAsString('old-settings');
+      await File(p.join(appDir.path, 'data', 'user-note.txt'))
+          .writeAsString('old-note');
+      await File(p.join(appDir.path, 'obsolete.dll')).writeAsString('old-dll');
 
-      final zipPath = p.join(temp.path, 'Kazumi_windows_2.5.1.zip');
+      final zipPath = p.join(temp.path, 'update.zip');
+      await _writeZip(zipPath, {
+        'kazumi.exe': 'new-exe'.codeUnits,
+        'flutter_windows.dll': 'new-dll'.codeUnits,
+        'data/app.so': 'new-so'.codeUnits,
+        'data/settings.json': 'new-settings'.codeUnits,
+      });
+      final retainedBackup =
+          await VanillaKazumiAppUpdater.applyPortableZipToDir(
+            zipPath: zipPath,
+            targetAppDir: appDir.path,
+            selfExeDirOverride: p.join(temp.path, 'KazumiStudio'),
+            isRunningCheck: (_) async => false,
+          );
+      final backup = temp.listSync().whereType<Directory>().singleWhere(
+        (entry) =>
+            p.basename(entry.path).startsWith('.Kazumi.studio-sync-old-'),
+      );
+
+      expect(retainedBackup, backup.path);
+      expect(
+        await File(p.join(appDir.path, 'data', 'settings.json')).readAsString(),
+        'new-settings',
+      );
+      expect(
+        await File(p.join(appDir.path, 'data', 'user-note.txt')).readAsString(),
+        'old-note',
+      );
+      expect(await File(p.join(appDir.path, 'obsolete.dll')).exists(), isFalse);
+      expect(
+        await File(p.join(backup.path, 'data', 'settings.json')).readAsString(),
+        'old-settings',
+      );
+      expect(
+        await File(p.join(backup.path, 'data', 'user-note.txt')).readAsString(),
+        'old-note',
+      );
+      expect(
+        await File(p.join(backup.path, 'kazumi.exe')).readAsString(),
+        'old-exe',
+      );
+      expect(
+        await File(p.join(backup.path, 'obsolete.dll')).readAsString(),
+        'old-dll',
+      );
+    });
+
+    test('migration failure leaves original and prior backup intact on retry', () async {
+      final temp = await Directory.systemTemp.createTemp(
+        'kazumi_migrate_fail_',
+      );
+      addTearDown(() async {
+        if (await temp.exists()) await temp.delete(recursive: true);
+      });
+      final appDir = Directory(p.join(temp.path, 'Kazumi'))..createSync();
+      await File(p.join(appDir.path, 'kazumi.exe')).writeAsString('old-exe');
+      await File(p.join(appDir.path, 'flutter_windows.dll'))
+          .writeAsString('old-dll');
+      await Directory(p.join(appDir.path, 'data', 'settings'))
+          .create(recursive: true);
+      await File(p.join(appDir.path, 'data', 'app.so')).writeAsString('old-so');
+      await File(p.join(appDir.path, 'data', 'settings', 'profile.json'))
+          .writeAsString('user-profile');
+      await File(p.join(appDir.path, 'notes.txt')).writeAsString('old-note');
+
+      // Simulate an earlier interrupted rollback with unique unrecovered data.
+      final priorBackup = Directory(
+        p.join(temp.path, '.Kazumi.studio-sync-old-prior'),
+      )..createSync();
+      await File(p.join(priorBackup.path, 'recovery.txt'))
+          .writeAsString('do-not-delete');
+
+      final zipPath = p.join(temp.path, 'update.zip');
+      await _writeZip(zipPath, {
+        'kazumi.exe': 'new-exe'.codeUnits,
+        'flutter_windows.dll': 'new-dll'.codeUnits,
+        'data/app.so': 'new-so'.codeUnits,
+        // A file collides with a directory, forcing a portable migration error.
+        'data/settings': 'incompatible-file'.codeUnits,
+      });
+      await expectLater(
+        VanillaKazumiAppUpdater.applyPortableZipToDir(
+          zipPath: zipPath,
+          targetAppDir: appDir.path,
+          selfExeDirOverride: p.join(temp.path, 'KazumiStudio'),
+          isRunningCheck: (_) async => false,
+        ),
+        throwsA(
+          isA<VanillaKazumiUpdateException>().having(
+            (e) => e.message,
+            'message',
+            contains('旧文件迁移失败'),
+          ),
+        ),
+      );
+      expect(
+        await File(p.join(appDir.path, 'kazumi.exe')).readAsString(),
+        'old-exe',
+      );
+      expect(
+        await File(p.join(appDir.path, 'data', 'settings', 'profile.json'))
+            .readAsString(),
+        'user-profile',
+      );
+      expect(
+        await File(p.join(appDir.path, 'notes.txt')).readAsString(),
+        'old-note',
+      );
+      expect(
+        await File(p.join(priorBackup.path, 'recovery.txt')).readAsString(),
+        'do-not-delete',
+      );
+      expect(await File(zipPath).exists(), isTrue);
+
+      // A later successful attempt must not clean up any earlier backup.
       await _writeZip(zipPath, {
         'kazumi.exe': 'new-exe'.codeUnits,
         'flutter_windows.dll': 'new-dll'.codeUnits,
         'data/app.so': 'new-so'.codeUnits,
       });
-
       await VanillaKazumiAppUpdater.applyPortableZipToDir(
         zipPath: zipPath,
         targetAppDir: appDir.path,
         selfExeDirOverride: p.join(temp.path, 'KazumiStudio'),
         isRunningCheck: (_) async => false,
       );
-
       expect(
         await File(p.join(appDir.path, 'kazumi.exe')).readAsString(),
         'new-exe',
       );
       expect(
-        await File(p.join(appDir.path, 'flutter_windows.dll')).readAsString(),
-        'new-dll',
+        await File(p.join(appDir.path, 'data', 'settings', 'profile.json'))
+            .readAsString(),
+        'user-profile',
       );
       expect(
-        await File(p.join(appDir.path, 'data', 'app.so')).readAsString(),
-        'new-so',
+        await File(p.join(priorBackup.path, 'recovery.txt')).readAsString(),
+        'do-not-delete',
       );
       expect(
-        await File(p.join(appDir.path, 'notes.txt')).readAsString(),
-        'keep-me',
+        temp
+            .listSync()
+            .where(
+              (entry) =>
+                  p.basename(entry.path).startsWith('.Kazumi.studio-sync-'),
+            )
+            .map((entry) => entry.path),
+        [priorBackup.path],
       );
-      expect(await File(zipPath).exists(), isFalse);
-      final leftovers = temp
-          .listSync()
-          .where((e) => p.basename(e.path).contains('.studio-sync-'))
-          .toList();
-      expect(leftovers, isEmpty);
     });
+
+    for (final restoreFails in [false, true]) {
+      test(
+        'reports replacement failure with restoreFails=$restoreFails',
+        () async {
+          final temp = await Directory.systemTemp.createTemp(
+            'kazumi_rollback_',
+          );
+          addTearDown(() async {
+            if (await temp.exists()) await temp.delete(recursive: true);
+          });
+          final appDir = Directory(p.join(temp.path, 'Kazumi'))..createSync();
+          await File(p.join(appDir.path, 'kazumi.exe'))
+              .writeAsString('old-exe');
+          await File(p.join(appDir.path, 'notes.txt'))
+              .writeAsString('old-note');
+          final zipPath = p.join(temp.path, 'update.zip');
+          await _writeZip(zipPath, {
+            'kazumi.exe': 'new-exe'.codeUnits,
+            'flutter_windows.dll': 'new-dll'.codeUnits,
+            'data/app.so': 'new-so'.codeUnits,
+          });
+
+          String? recoveryPath;
+          await expectLater(
+            VanillaKazumiAppUpdater.applyPortableZipToDir(
+              zipPath: zipPath,
+              targetAppDir: appDir.path,
+              selfExeDirOverride: p.join(temp.path, 'KazumiStudio'),
+              isRunningCheck: (_) async => false,
+              renameDirectoryOverride: (source, destination) async {
+                if (p.equals(source.path, appDir.path)) {
+                  recoveryPath = destination;
+                  return source.rename(destination);
+                }
+                if (restoreFails || source.path != recoveryPath) {
+                  throw FileSystemException(
+                    'simulated rename failure',
+                    source.path,
+                  );
+                }
+                return source.rename(destination);
+              },
+            ),
+            throwsA(
+              isA<VanillaKazumiUpdateException>().having(
+                (e) => e.message,
+                'message',
+                restoreFails ? contains('原目录恢复失败') : contains('已恢复原目录'),
+              ),
+            ),
+          );
+
+          expect(recoveryPath, isNotNull);
+          final oldDir = restoreFails ? recoveryPath! : appDir.path;
+          expect(
+            await File(p.join(oldDir, 'kazumi.exe')).readAsString(),
+            'old-exe',
+          );
+          expect(
+            await File(p.join(oldDir, 'notes.txt')).readAsString(),
+            'old-note',
+          );
+          expect(await Directory(recoveryPath!).exists(), restoreFails);
+          expect(await File(zipPath).exists(), isTrue);
+        },
+      );
+    }
 
     test('rejects running process without altering target files', () async {
       final temp = await Directory.systemTemp.createTemp('kazumi_apply_run_');
