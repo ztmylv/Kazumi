@@ -443,13 +443,19 @@ while ([DateTime]::UtcNow -lt \$deadline) {
   }
 
   /// Atomically replaces a vanilla Kazumi Portable installation directory at
-  /// [targetAppDir] with the verified contents of [zipPath].
-  static Future<void> applyPortableZipToDir({
+  /// [targetAppDir] with the verified contents of [zipPath]. Returns the
+  /// recovery directory when old files cannot be safely copied or discarded.
+  static Future<String?> applyPortableZipToDir({
     required String zipPath,
     required String targetAppDir,
     String? selfExeDirOverride,
     Future<bool> Function(String dir)? isRunningCheck,
+    Future<Directory> Function(Directory source, String destination)?
+    renameDirectoryOverride,
   }) async {
+    final renameDirectory =
+        renameDirectoryOverride ??
+        ((Directory source, String destination) => source.rename(destination));
     final target = p.normalize(targetAppDir);
     final parent = p.dirname(target);
     if (p.equals(parent, target)) {
@@ -481,8 +487,8 @@ while ([DateTime]::UtcNow -lt \$deadline) {
     }
 
     final prefix = '.${p.basename(target)}.studio-sync-';
-    await _deleteEntries(parent, prefix);
-
+    // Only clean up directories created by this attempt. Prior recovery
+    // directories may contain files that never made it to the live install.
     final staging = await Directory(parent).createTemp('${prefix}staging-');
     try {
       await Isolate.run(() => _extractPortableZip(zipPath, staging.path));
@@ -494,23 +500,54 @@ while ([DateTime]::UtcNow -lt \$deadline) {
         );
       }
 
-      final oldBackupPath = p.join(
-        parent,
-        '${prefix}old-${DateTime.now().microsecondsSinceEpoch}',
-      );
+      // Prepare the merged installation before moving the original. A failed
+      // copy cannot leave the live installation half-migrated.
+      final bool hasConflicts;
+      try {
+        hasConflicts = await _carryOverUserFiles(Directory(target), payloadDir);
+      } catch (e) {
+        throw VanillaKazumiUpdateException(
+          '旧文件迁移失败，原目录未被替换：$target。历史备份已保留：$e',
+        );
+      }
+
+      if (await (isRunningCheck ?? isPortableRunning)(target)) {
+        throw const VanillaKazumiUpdateException(
+          '检测到原版 Kazumi 正在运行，请先关闭原版 Kazumi 后再更新。',
+          isRunningProcess: true,
+        );
+      }
+
+      final attemptId = p
+          .basename(staging.path)
+          .substring('${prefix}staging-'.length);
+      final oldBackupPath = p.join(parent, '${prefix}old-$attemptId');
+      if (await FileSystemEntity.type(oldBackupPath, followLinks: false) !=
+          FileSystemEntityType.notFound) {
+        throw VanillaKazumiUpdateException('恢复备份路径已存在，已中止：$oldBackupPath');
+      }
       final targetDir = Directory(target);
       try {
-        await targetDir.rename(oldBackupPath);
+        await renameDirectory(targetDir, oldBackupPath);
       } catch (e) {
         throw VanillaKazumiUpdateException('无法替换原版 Kazumi 目录，请检查文件是否被占用：$e');
       }
 
       try {
-        await payloadDir.rename(target);
+        await renameDirectory(payloadDir, target);
       } catch (e) {
         try {
-          await Directory(oldBackupPath).rename(target);
-        } catch (_) {}
+          if (await FileSystemEntity.type(target, followLinks: false) !=
+              FileSystemEntityType.notFound) {
+            throw FileSystemException('恢复目标已存在', target);
+          }
+          await renameDirectory(Directory(oldBackupPath), target);
+        } catch (restoreError) {
+          throw VanillaKazumiUpdateException(
+            '写入新版原版 Kazumi 失败，原目录恢复失败。'
+            '旧目录仍保留在：$oldBackupPath。更新错误：$e；恢复错误：$restoreError',
+          );
+        }
         throw VanillaKazumiUpdateException('写入新版原版 Kazumi 失败，已恢复原目录：$e');
       }
 
@@ -518,9 +555,15 @@ while ([DateTime]::UtcNow -lt \$deadline) {
         await _deleteEntity(staging);
       }
 
-      await _carryOverUserFiles(Directory(oldBackupPath), Directory(target));
-      await _deleteEntity(Directory(oldBackupPath));
+      if (!hasConflicts) {
+        await _deleteEntity(Directory(oldBackupPath));
+      } else {
+        KazumiLogger().w(
+          'Vanilla Kazumi recovery backup retained: $oldBackupPath',
+        );
+      }
       await _deleteEntity(File(zipPath));
+      return hasConflicts ? oldBackupPath : null;
     } catch (e) {
       await _deleteEntity(staging);
       if (e is VanillaKazumiUpdateException) rethrow;
@@ -572,6 +615,7 @@ while ([DateTime]::UtcNow -lt \$deadline) {
       },
     );
 
+    String? retainedBackupPath;
     if (app.isPortable) {
       if (closeIfRunning && await isPortableRunning(app.installDir)) {
         onStageChanged('正在关闭运行中的原版 Kazumi…');
@@ -584,7 +628,7 @@ while ([DateTime]::UtcNow -lt \$deadline) {
         }
       }
       onStageChanged('正在解压并覆盖原版 Kazumi…');
-      await applyPortableZipToDir(
+      retainedBackupPath = await applyPortableZipToDir(
         zipPath: downloadedPath,
         targetAppDir: app.installDir,
       );
@@ -597,7 +641,10 @@ while ([DateTime]::UtcNow -lt \$deadline) {
     }
 
     onProgress(1.0);
-    onStageChanged('原版 Kazumi 已更新至 ${upstreamRelease.version}');
+    onStageChanged(
+      '原版 Kazumi 已更新至 ${upstreamRelease.version}'
+      '${retainedBackupPath == null ? '' : '；部分旧文件保留在备份：$retainedBackupPath'}',
+    );
     return upstreamRelease.version;
   }
 
@@ -647,36 +694,74 @@ while ([DateTime]::UtcNow -lt \$deadline) {
     }
   }
 
-  static Future<void> _carryOverUserFiles(
+  /// Merges non-runtime files recursively without overwriting the new package.
+  /// Returns true when a conflicting file or obsolete binary must be backed up.
+  static Future<bool> _carryOverUserFiles(
     Directory oldDir,
     Directory newDir,
   ) async {
-    if (!await oldDir.exists()) return;
-    try {
-      await for (final entity in oldDir.list(followLinks: false)) {
-        final name = p.basename(entity.path);
+    var hasConflicts = false;
+    await for (final entity in oldDir.list(followLinks: false)) {
+      final name = p.basename(entity.path);
+      final destPath = p.join(newDir.path, name);
+      final destType = await FileSystemEntity.type(
+        destPath,
+        followLinks: false,
+      );
+
+      if (entity is Directory) {
+        if (destType == FileSystemEntityType.notFound) {
+          await Directory(destPath).create();
+        } else if (destType != FileSystemEntityType.directory) {
+          throw FileSystemException('旧目录与新版文件冲突', destPath);
+        }
+        if (await _carryOverUserFiles(entity, Directory(destPath))) {
+          hasConflicts = true;
+        }
+      } else if (entity is File) {
         final ext = p.extension(name).toLowerCase();
-        if (ext == '.exe' || ext == '.dll') continue;
-        final destPath = p.join(newDir.path, name);
-        if (await FileSystemEntity.type(destPath) !=
-            FileSystemEntityType.notFound) {
+        if (ext == '.exe' || ext == '.dll' || ext == '.so') {
+          // Never reintroduce obsolete runtime binaries. Keep a backup if
+          // the old binary has no replacement in the official payload.
+          if (destType != FileSystemEntityType.file) hasConflicts = true;
           continue;
         }
-        try {
-          await entity.rename(destPath);
-        } catch (_) {}
+        if (destType == FileSystemEntityType.notFound) {
+          await entity.copy(destPath);
+        } else if (destType == FileSystemEntityType.file) {
+          // The official payload wins, but never discard different old data.
+          if (!await _sameFileContents(entity, File(destPath))) {
+            hasConflicts = true;
+          }
+        } else {
+          throw FileSystemException('旧文件与新版目录冲突', destPath);
+        }
+      } else {
+        // Do not follow links or silently discard an unsupported entry.
+        throw FileSystemException('无法安全迁移此文件类型', entity.path);
       }
-    } catch (_) {}
+    }
+    return hasConflicts;
   }
 
-  static Future<void> _deleteEntries(String dir, String prefix) async {
+  static Future<bool> _sameFileContents(File oldFile, File newFile) async {
+    if (await oldFile.length() != await newFile.length()) return false;
+    final oldReader = await oldFile.open();
     try {
-      await for (final entity in Directory(dir).list(followLinks: false)) {
-        if (p.basename(entity.path).startsWith(prefix)) {
-          await _deleteEntity(entity);
+      final newReader = await newFile.open();
+      try {
+        while (true) {
+          final oldBytes = await oldReader.read(64 * 1024);
+          final newBytes = await newReader.read(64 * 1024);
+          if (!listEquals(oldBytes, newBytes)) return false;
+          if (oldBytes.isEmpty) return true;
         }
+      } finally {
+        await newReader.close();
       }
-    } on FileSystemException catch (_) {}
+    } finally {
+      await oldReader.close();
+    }
   }
 
   static Future<void> _deleteEntity(FileSystemEntity entity) async {

@@ -114,8 +114,7 @@ class _CustomUpdateSettingsPageState extends State<CustomUpdateSettingsPage> {
       );
       if (!mounted) return;
       setState(() {
-        _statusMessage =
-            '本机原版 Kazumi 已更新至 ${_service.latestUpstreamRelease?.version ?? '最新版本'}。';
+        _statusMessage = _service.vanillaUpdateStage;
         _statusIsError = false;
       });
     } on VanillaKazumiUpdateException catch (e) {
@@ -158,13 +157,14 @@ class _CustomUpdateSettingsPageState extends State<CustomUpdateSettingsPage> {
         });
       } else if (result.vanillaUpdated && !result.studioTriggered) {
         setState(() {
-          _statusMessage =
-              '本机原版 Kazumi 已同步更新至 ${_service.latestUpstreamRelease?.version ?? '最新版本'}。';
+          _statusMessage = _service.vanillaUpdateStage;
           _statusIsError = false;
         });
       } else if (result.studioTriggered) {
         setState(() {
-          _statusMessage = '已启动 Kazumi Studio 更新流程。';
+          _statusMessage = result.vanillaUpdated
+              ? '${_service.vanillaUpdateStage}。已启动 Kazumi Studio 更新流程。'
+              : '已启动 Kazumi Studio 更新流程。';
           _statusIsError = false;
         });
       }
